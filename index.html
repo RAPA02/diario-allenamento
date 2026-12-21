@@ -294,7 +294,7 @@ tr:last-child td{border-bottom:0}
 ::view-transition-group(*){animation-duration:.42s;animation-timing-function:cubic-bezier(.32,.72,0,1)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
   ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
-html{padding-top:env(safe-area-inset-top,0px)}
+.eyebrow{font-size:12px;font-weight:800;letter-spacing:.06em;color:var(--ink2);margin-bottom:2px}
 html.locked,html.locked body{overflow:hidden}
 .login{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:calc(24px + env(safe-area-inset-top,0px)) 24px calc(24px + env(safe-area-inset-bottom,0px))}
 .login[hidden]{display:none}
@@ -722,9 +722,11 @@ function header(s) {
   const st = G(), oggi = st.oggi, p = plan(s);
   const dot = st.stato === 'errore' ? 'err' : st.stato === 'caricamento' || ui.syncing ? 'load' : '';
   const title = p.libera ? 'Giornata libera' : p.tipo === 'gym' ? p.titolo : p.tipo === 'run' ? `${p.titolo} · ${p.min}'` : 'Riposo';
+  const dd = D(s), eb = GG[dd.getUTCDay()].slice(0, 3).toUpperCase() + ', ' + p2(dd.getUTCDate()) + '/' + p2(dd.getUTCMonth() + 1);
   return `<div class="hd"><div>
+      <p class="eyebrow">${eb}</p>
       <h1 class="title" style="view-transition-name:titolo">${esc(title)}</h1>
-      <p class="date sub"><span class="dot ${dot}" role="img" aria-label="${dot === 'err' ? 'Sincronizzazione non riuscita' : 'Sincronizzato'}"></span>${dLong(s)}${s === oggi ? ' · oggi' : ''}${st.esempio ? '<span class="pill" style="padding:1px 7px;font-size:11px">dati di esempio</span>' : ''}</p>
+      <p class="date sub"><span class="dot ${dot}" role="img" aria-label="${dot === 'err' ? 'Sincronizzazione non riuscita' : 'Sincronizzato'}"></span>${s === oggi ? 'Oggi' : s < oggi ? 'Giorno passato' : 'In programma'}${st.esempio ? '<span class="pill" style="padding:1px 7px;font-size:11px">dati di esempio</span>' : ''}</p>
       ${s !== oggi ? `<button class="today-link" data-act="day" data-v="${oggi}">${svg('l', '')}Torna a oggi</button>` : ''}
     </div><button class="iconbtn" data-act="settings" aria-label="Impostazioni">${svg('gear')}</button></div>`;
 }
