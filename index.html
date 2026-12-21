@@ -294,6 +294,7 @@ tr:last-child td{border-bottom:0}
 ::view-transition-group(*){animation-duration:.42s;animation-timing-function:cubic-bezier(.32,.72,0,1)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
   ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
+.date .today-link{margin:0 0 0 2px;min-height:24px;font-size:13px}
 .eyebrow{font-size:12px;font-weight:800;letter-spacing:.06em;color:var(--ink2);margin-bottom:2px}
 html.locked,html.locked body{overflow:hidden}
 .login{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:calc(24px + env(safe-area-inset-top,0px)) 24px calc(24px + env(safe-area-inset-bottom,0px))}
@@ -726,8 +727,7 @@ function header(s) {
   return `<div class="hd"><div>
       <p class="eyebrow">${eb}</p>
       <h1 class="title" style="view-transition-name:titolo">${esc(title)}</h1>
-      <p class="date sub"><span class="dot ${dot}" role="img" aria-label="${dot === 'err' ? 'Sincronizzazione non riuscita' : 'Sincronizzato'}"></span>${s === oggi ? 'Oggi' : s < oggi ? 'Giorno passato' : 'In programma'}${st.esempio ? '<span class="pill" style="padding:1px 7px;font-size:11px">dati di esempio</span>' : ''}</p>
-      ${s !== oggi ? `<button class="today-link" data-act="day" data-v="${oggi}">${svg('l', '')}Torna a oggi</button>` : ''}
+      <p class="date sub"><span class="dot ${dot}" role="img" aria-label="${dot === 'err' ? 'Sincronizzazione non riuscita' : 'Sincronizzato'}"></span>${s === oggi ? 'Oggi' : `${s < oggi ? 'Giorno passato' : 'In programma'} · <button class="today-link" data-act="day" data-v="${oggi}">${svg('l', '')}Torna a oggi</button>`}${st.esempio ? '<span class="pill" style="padding:1px 7px;font-size:11px">dati di esempio</span>' : ''}</p>
     </div><button class="iconbtn" data-act="settings" aria-label="Impostazioni">${svg('gear')}</button></div>`;
 }
 function week(s) {
@@ -756,9 +756,11 @@ function caricoCard(s) {
   if (p.libera) return `<section class="card" aria-label="Calorie del giorno"><div class="ch"><span class="lbl">Carico del giorno</span><span class="pill y">esclusa dalle medie</span></div>
     <div class="libera-big"><b class="n">Giornata libera</b><span class="muted">${f ? nf(f.kcal) + ' kcal registrate, non contano nelle medie.' : 'Nessun pasto registrato.'}</span></div>
     <div class="free-box"><span class="note" style="margin:0">${ui.freeArm ? 'Tocca di nuovo per annullare.' : 'Doppio tocco per annullare.'}</span><button class="btn sm ${ui.freeArm ? 'warn' : ''}" data-act="free">${ui.freeArm ? 'Conferma annulla' : 'Annulla giornata libera'}</button></div></section>`;
-  if (!f) return `<section class="card" aria-label="Calorie del giorno"><div class="ch"><span class="lbl">Carico del giorno</span><span class="kc n">– <small>/ ${nf(t.kcal)} kcal</small></span></div>
-    <div class="empty"><b>Nessun pasto ancora</b>I pasti arrivano da FatSecret appena li registri.</div>
-    <div class="free-box"><span class="note" style="margin:0">Pizza con amici, cena fuori?</span><button class="btn sm" data-act="free">Segna giornata libera</button></div></section>`;
+  if (!f) return `<section class="card" aria-label="Calorie e macro del giorno">
+    <div class="ch"><span class="lbl">Carico del giorno</span><span class="kc n">– <small>/ ${nf(t.kcal)} kcal</small></span></div>
+    <div class="loads">${loadBar('Proteine', 0, t.p, '--red', '--red-t', ' g')}${loadBar('Carboidrati', 0, t.c, '--blue', '--blue-t', ' g')}${loadBar('Grassi', 0, t.g, '--yellow', '--yellow-t', ' g')}</div>
+    <p class="note">Nessun pasto registrato su FatSecret</p>
+    <div class="free-box"><span class="note" style="margin:0;flex:1 1 120px">Pizza con amici,<br>cena fuori?</span><button class="btn sm" data-act="free">Segna giornata libera</button></div></section>`;
   return `<section class="card" aria-label="Calorie e macro del giorno">
     <div class="ch"><span class="lbl">Carico del giorno</span><span class="kc n">${nf(f.kcal)} <small>/ ${nf(t.kcal)} kcal</small></span></div>
     <div class="loads">${loadBar('Proteine', f.p, t.p, '--red', '--red-t', ' g')}${loadBar('Carboidrati', f.c, t.c, '--blue', '--blue-t', ' g')}${loadBar('Grassi', f.g, t.g, '--yellow', '--yellow-t', ' g')}</div>
@@ -1109,7 +1111,7 @@ document.addEventListener('click', e => {
   if (a !== 'free' && ui.freeArm) { ui.freeArm = false; }
   switch (a) {
     case 'tab': closeSheet(); if (ui.push) closePush(); vt(() => { ui.tab = v; render(); scrollTo(0, 0); }); break;
-    case 'day': vt(() => { ui.day = v; ui.freeArm = false; renderHome(); }); break;
+    case 'day': ui.day = v; ui.freeArm = false; renderHome(); break;
     case 'wk': vt(() => { ui.day = add(ui.day, v * 7); renderHome(); }); break;
     case 'open': openPush(); break;
     case 'close-push': closePush(); break;
