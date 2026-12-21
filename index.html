@@ -295,6 +295,7 @@ tr:last-child td{border-bottom:0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
   ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
 .date .today-link{margin:0 0 0 2px;min-height:24px;font-size:13px}
+html.vt-plain *{view-transition-name:none!important}
 .eyebrow{font-size:12px;font-weight:800;letter-spacing:.06em;color:var(--ink2);margin-bottom:2px}
 html.locked,html.locked body{overflow:hidden}
 .login{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:calc(24px + env(safe-area-inset-top,0px)) 24px calc(24px + env(safe-area-inset-bottom,0px))}
@@ -1075,7 +1076,7 @@ function render() {
   if (ui.push) renderPush();
   if (ui.sheet) { const a = document.activeElement, id = a?.dataset?.in ? `[data-in="${a.dataset.in}"][data-j="${a.dataset.j}"]` : null; renderSheet(); if (id) $('#sheet ' + id)?.focus(); }
 }
-function vt(fn) { if (document.startViewTransition && !RM.matches) document.startViewTransition(fn); else fn(); }
+function vt(fn) { if (document.startViewTransition && !RM.matches) { const h = document.documentElement; h.classList.add('vt-plain'); const t = document.startViewTransition(fn); t.finished.finally(() => h.classList.remove('vt-plain')); } else fn(); }
 let toastT; function toast(msg, undo) {
   const t = $('#toast'); t.innerHTML = `<span>${esc(msg)}</span>${undo ? '<button data-act="toast-undo">Annulla</button>' : ''}`; t._undo = undo; t.classList.add('on');
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 4000);
