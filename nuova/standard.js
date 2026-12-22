@@ -85,8 +85,11 @@ function exCard(e, i, d) {
 function edApri(v) {
   const [d, i] = v.split('|'), e = S.schede[d].esercizi[i], s = suggestV1(e._v1, d), x = gymOf(d).find(q => q.esercizio === e.nome), l = lastBefore(e._v1, d);
   const plan = Array.from({ length: s.n }, () => ({ kg: s.kg, rip: s.rip }));
-  ui.ed = { d, i: +i, e, gia: !!x, why: s.why, l, serie: x && !x.saltato ? x.serie.map(q => ({ ...q, ok: true })) : plan.map(q => ({ ...q, ok: false })), rpe: x && x.rpe || null, nota: x && x.nota || '' }; edDraw(true);
+  // pannello chiuso per sbaglio: se c'erano modifiche non salvate su questo esercizio si riprende da lì
+  const b = ui.ed; if (b && b.d === d && b.i === +i && b.gia === !!x && !b.chiuso && edFoto(b) !== b.ini) { b.arm = false; return edDraw(true); }
+  ui.ed = { d, i: +i, e, gia: !!x, why: s.why, l, serie: x && !x.saltato ? x.serie.map(q => ({ ...q, ok: true })) : plan.map(q => ({ ...q, ok: false })), rpe: x && x.rpe || null, nota: x && x.nota || '' }; ui.ed.ini = edFoto(ui.ed); edDraw(true);
 }
+const edFoto = E => JSON.stringify([E.serie, E.rpe, E.nota]);
 function edDraw(apri) {
   const E = ui.ed, inp = v => v == null ? '' : String(v).replace('.', ',');
   const h = `<p class="eye">${GG[dow(E.d)]} ${dd(E.d)} ${mm(E.d)}</p><h2>${esc(E.e.nome)}</h2><p class="cap">${esc(E.why)}${E.e.nota ? ' ' + esc(E.e.nota.replace(/^· /, '')) + '.' : ''}</p>
@@ -119,10 +122,10 @@ function azione(a, v) {
   else if (a === 'ed+') { ui.ed.serie.push({ ...last(ui.ed.serie), ok: false }); edDraw(); } else if (a === 'ed-') { if (ui.ed.serie.length > 1) ui.ed.serie.pop(); edDraw(); }
   else if (a === 'edok' || a === 'edskip') { const E = ui.ed, sk = a === 'edskip';
     if (!sk && E.serie.some(x => !(x.rip > 0 && x.rip < 200) || x.kg == null || x.kg < 0 || x.kg > 600)) { $('#ederr').textContent = 'Controlla i numeri: ogni serie vuole chili e ripetizioni (0 kg se a corpo libero).'; return; }
-    const y = {}; if (E.rpe && !sk) y.rpe = E.rpe; if (E.nota.trim()) y.nota = E.nota.trim(); if (sk) y.saltato = true;
+    E.chiuso = true; const y = {}; if (E.rpe && !sk) y.rpe = E.rpe; if (E.nota.trim()) y.nota = E.nota.trim(); if (sk) y.saltato = true;
     closeSheet(); salva([[exId(E.d, E.e), voce(E.d, E.e, sk ? [] : E.serie.map(x => ({ rip: x.rip, kg: x.kg })), y)]], E.e.nome + (sk ? ' saltato' : ' salvato')); if (ui.modo === 'atleta') seduta(E.d); }
   else if (a === 'edno') { const E = ui.ed; if (!E.arm) { E.arm = true; edDraw(); setTimeout(() => { if (ui.ed === E && E.arm) { E.arm = false; if (document.body.classList.contains('open') && $('#ednota')) edDraw(); } }, 4000); return; }
-    closeSheet(); E.arm = false; salva([[exId(E.d, E.e), null]], E.e.nome + ' tolto'); if (ui.modo === 'atleta') seduta(E.d); }
+    closeSheet(); E.arm = false; E.chiuso = true; salva([[exId(E.d, E.e), null]], E.e.nome + ' tolto'); if (ui.modo === 'atleta') seduta(E.d); }
   else if (a === 'libera') { closeSheet(); const on = !S.piano[v].libera; salva([['piano/' + v, { libera: on }]], on ? 'Giornata libera, fuori dalle medie' : 'Giornata libera annullata'); }
   else return false;
   return true;

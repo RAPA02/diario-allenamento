@@ -332,6 +332,31 @@ function cambiaModo(m) { if (m === ui.modo) { closeSheet(); return; } ls('modo',
 /* ============================================================ pannello */
 function openSheet(h) { const s = $('#sheet'); s.innerHTML = '<div class="grab"></div>' + h; s.scrollTop = 0; document.body.classList.add('open'); s.focus({ preventScroll: true }); }
 function closeSheet() { document.body.classList.remove('open'); }
+/* Il pannello si abbassa col dito da qualsiasi punto, anche dallo sfondo scuro. Se il contenuto scorre, prima si torna in cima.
+   La pagina sotto resta ferma: il gesto va deciso al primo movimento, dopo iOS non lascia più bloccare lo scorrimento. */
+{
+  const s = $('#sheet'), velo = $('#scrim'), telefono = matchMedia('(max-width:1079px)'); let g = null, fineT = 0;
+  const libera = () => { s.style.transition = s.style.transform = velo.style.transition = velo.style.opacity = ''; };
+  const inizio = e => {
+    if (e.touches.length > 1) { if (g && g.modo === 'giu') libera(); g = null; return; }
+    const t = e.touches[0], sfondo = e.currentTarget === velo, ta = e.target.closest('textarea');
+    g = { x: t.clientX, y: t.clientY, dy: 0, v: 0, py: t.clientY, pt: e.timeStamp, modo: e.target.closest('input[type=range]') ? 'nativo' : null, cima: sfondo || s.scrollTop <= 0 && !(ta && ta.scrollTop > 0), scorre: !sfondo && s.scrollHeight > s.clientHeight + 1 };
+  };
+  const muovi = e => {
+    if (!g) return; const t = e.touches[0], dx = t.clientX - g.x, dy = t.clientY - g.y;
+    if (!g.modo && (dx || dy)) g.modo = Math.abs(dx) > Math.abs(dy) ? 'fermo' : dy > 0 && g.cima && telefono.matches ? 'giu' : g.scorre ? 'nativo' : 'fermo';
+    if (g.modo === 'nativo') return; if (e.cancelable) e.preventDefault(); if (g.modo !== 'giu') return;
+    const dt = e.timeStamp - g.pt; if (dt > 0) g.v = .6 * (t.clientY - g.py) / dt + .4 * g.v; g.py = t.clientY; g.pt = e.timeStamp;
+    g.dy = Math.max(0, dy); s.style.transition = velo.style.transition = 'none'; s.style.transform = `translateY(${g.dy}px)`; velo.style.opacity = Math.max(0, 1 - g.dy / s.offsetHeight).toFixed(3);
+  };
+  const fine = e => {
+    if (!g) return; const q = g; g = null; if (q.modo !== 'giu') return; if (q.dy > 8) fineT = Date.now(); libera();
+    if (e.type === 'touchend' && (q.dy > Math.min(130, s.offsetHeight * .28) || q.dy > 24 && q.v > .45 && e.timeStamp - q.pt < 90)) { if (s.contains(document.activeElement)) document.activeElement.blur(); closeSheet(); }
+  };
+  for (const el of [s, velo]) { el.addEventListener('touchstart', inizio, { passive: true }); el.addEventListener('touchmove', muovi, { passive: false }); el.addEventListener('touchend', fine); el.addEventListener('touchcancel', fine); }
+  // dopo un trascinamento il dito che si alza non deve valere come tocco su un pulsante
+  document.addEventListener('click', e => { if (Date.now() - fineT < 350) { e.preventDefault(); e.stopPropagation(); } }, true);
+}
 function menu() {
   const sez = nav().filter(n => !n[2]);
   openSheet(`${sez.length ? `<div class="soloM"><h2>Sezioni</h2><div class="mn">${sez.map(n => `<button data-act="tab" data-v="${n[0]}" ${n[0] === ui.tab ? 'aria-current="page"' : ''}>${ico(n[0])}${n[1]}</button>`).join('')}</div></div>` : ''}<h2>Impostazioni</h2>${OSPITE && !PROF ? '' : `<h3>Modalità</h3>${modoSeg()}<p class="cap" style="margin:8px 0 16px">Standard per la giornata e la scheda. Atleta con ${OSPITE ? 'le analisi di forza, corsa, cibo e mezza' : 'tutti i dati e le analisi'}.</p>`}<div class="mn ${OSPITE ? 'due' : ''}">${OSPITE && PROF ? `<button data-act="progr">${ico('piano')}Programma</button><button data-act="colleg">${ico('fonti')}Collegamenti</button>` : ''}<button data-act="colori">${ico('colori')}Colori</button><button data-act="sync"><svg class="i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.300 6M20 5v6h-6"/></svg>Aggiorna dati</button><button data-act="esci"><svg class="i" viewBox="0 0 24 24"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9"/></svg>Esci</button></div><p class="cap">Foto: Eduardo Battaglia, CC BY-SA 2.0, colori modificati.</p>`);
