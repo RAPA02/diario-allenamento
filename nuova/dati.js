@@ -5,7 +5,9 @@ const DEF = { kcal: 2600, kcal_corsa: 150, p: 146, c: 335, g: 75, peso_start: 64
 const WEEK = { 1: { k: 'PET', t: 'Petto e bicipiti', gym: 1 }, 2: { k: 'GAM', t: 'Gambe', gym: 1 }, 3: { k: 'SCH', t: 'Schiena e tricipiti', gym: 1 }, 4: { k: '', t: 'Riposo', rest: 1 },
   5: { k: 'RUN', t: 'Corsa facile', run: 1 }, 6: { k: 'SPA', t: 'Spalle e braccia', gym: 1 }, 0: { k: 'LUN', t: 'Lungo lento', run: 1 } };
 const RUNPLAN = { '2026-11-27': "25'", '2026-11-29': "35'", '2026-12-04': "30'", '2026-12-06': "40'", '2026-12-11': "30'+A", '2026-12-13': "45'", '2026-12-18': 'TEST', '2026-12-20': "40'" };
-const PROG_START = '2026-11-30', FC_EASY = 140, PLAN_FROM = '2026-11-23';
+let PROG_START = '2026-11-30', FC_EASY = 140, PLAN_FROM = '2026-11-23';
+/* altri utenti: OSPITE = account diverso dal proprietario, PROF = risposte dell'onboarding, SETT = settimana tipo sua */
+let OSPITE = false, PROF = null, SETT = null;
 const L = { db: null, raw: { palestra: [], cardio: [], pasti: [], peso: [], recupero: [], note: [] }, loaded: {}, OVR: {}, SCH: {}, CFG: {},
   M: {}, W: [], gAt: null, gErr: null, gOk: false, gBusy: false, dbErr: null };
 
@@ -34,15 +36,18 @@ function allCardio() {
 }
 const runsOnRaw = d => allCardio().filter(x => x.data === d && x.tipo === 'corsa');
 function planFor(d) {
-  const b = WEEK[dow(d)], o = L.OVR[d]; if (!o) return b; if (!o.tipo) return Object.assign({}, b, { libera: !!o.libera });
+  const b = PROF && d < PROF.inizio ? { k: '', t: 'Riposo', rest: 1 } : (SETT || WEEK)[dow(d)], o = L.OVR[d]; if (!o) return b; if (!o.tipo) return Object.assign({}, b, { libera: !!o.libera });
   const p = { k: o.k != null ? String(o.k) : b.k, t: o.titolo || b.t, nota: o.nota || '', ovr: 1, mod: o.modifiche || null, libera: !!o.libera };
   if (o.tipo === 'gym') { p.gym = 1; p.scheda = String(o.scheda != null ? o.scheda : dow(d)); } else if (o.tipo === 'run') { p.run = 1; p.min = numv(o.min); p.km = numv(o.km); p.lungo = !!o.lungo; } else p.rest = 1;
   return p;
 }
-function runLbl(d) { const o = L.OVR[d]; if (o) return o.tipo === 'run' && o.k ? String(o.k) : ''; return RUNPLAN[d]; }
+function runLbl(d) { const o = L.OVR[d]; if (o) return o.tipo === 'run' && o.k ? String(o.k) : ''; return SETT ? '' : RUNPLAN[d]; }
+/* corse di un altro utente: 5 minuti in più ogni 2 settimane, fino al massimo; nello scarico si torna alla base */
+const minCorsa = (b, d) => isDeload(d) ? b.min : Math.min(b.max || 45, b.min + 5 * Math.floor(Math.max(0, progWeek(d) - 1) / 2));
 function runPlanFor(d) {
   const pl = planFor(d); if (!pl || !pl.run) return null;
   if (pl.ovr) return { lungo: pl.lungo, min: pl.min, km: pl.km, test: String(pl.k) === 'TEST', all: /allungh/i.test(pl.t || '') };
+  if (SETT) return { lungo: !!pl.lungo, min: minCorsa(pl, d), km: null, test: false, all: false };
   const r = runLbl(d), p = { lungo: dow(d) === 0, min: dow(d) === 0 ? 45 : 30, test: false, all: false };
   if (r === 'TEST') { p.test = true; p.min = 50; } else if (r) { p.min = parseInt(r, 10) || p.min; p.all = /A/.test(r); }
   return p;
@@ -160,9 +165,9 @@ function build() {
 /* ---------- dati letti da Supabase ---------- */
 function ingestG(rows) {
   let j = rows && rows[0] && rows[0].j; if (typeof j === 'string') j = JSON.parse(j); if (!j) throw new Error('nessun dato');
-  const M = {}, key = { weight_body_mass: 'kg', body_fat_percentage: 'fat', lean_body_mass: 'lean', resting_heart_rate: 'rhr', sleep_analysis: 'sleep', step_count: 'steps', active_energy: 'act', dietary_energy: 'fkcal', protein: 'fp', carbohydrates: 'fc', total_fat: 'fg' };
+  const M = {}, key = { weight_body_mass: 'kg', body_fat_percentage: 'fat', lean_body_mass: 'lean', resting_heart_rate: 'rhr', sleep_analysis: 'sleep', step_count: 'steps', active_energy: 'act', dietary_energy: 'fkcal', protein: 'fp', carbohydrates: 'fc', total_fat: 'fg', heart_rate_variability: 'hrv', vo2_max: 'vo2', basal_energy_burned: 'bas' };
   (j.m || []).forEach(x => { if (!/^\d{4}-\d{2}-\d{2}$/.test(String(x.d))) return; const k = key[x.n]; let v = numv(x.v); if (!k || v == null) return; const o = M[x.d] = M[x.d] || {};
-    if (k === 'act') v = v / 4.184; o[k] = v; if (k === 'sleep') { o.deep = numv(x.deep); o.rem = numv(x.rem); } });
+    if (k === 'act' && !OSPITE) v = v / 4.184; o[k] = v; if (k === 'sleep') { o.deep = numv(x.deep); o.rem = numv(x.rem); } });
   (j.gd || []).forEach(x => { if (!/^\d{4}-\d{2}-\d{2}$/.test(String(x.d))) return; const o = M[x.d] = M[x.d] || {}; o.gapi = 1;
     const map = { steps: 'steps', rhr: 'rhr', stress: 'stress', bb: 'bb', bbmin: 'bbmin', ktot: 'ktot', kact: 'act' }; Object.keys(map).forEach(k => { const v = numv(x[k]); if (v != null) o[map[k]] = v; });
     const sl = numv(x.sl); if (sl) { o.sleep = sl / 3600; o.deep = numv(x.deep) != null ? numv(x.deep) / 3600 : o.deep; o.rem = numv(x.rem) != null ? numv(x.rem) / 3600 : o.rem; } });
@@ -177,10 +182,12 @@ function ingestG(rows) {
 }
 /* ---------- Diario Vetro: caricamento ---------- */
 function applyDocs(rows) {
-  const raw = {}; COLS.forEach(c => raw[c] = []); const OVR = {}, SCH = {}; let CFG = {};
+  const raw = {}; COLS.forEach(c => raw[c] = []); const OVR = {}, SCH = {}; let CFG = {}, pf = null, st = null, pg = null;
   rows.forEach(r => { const d = r.data || {};
     if (COLS.indexOf(r.col) >= 0) { if (typeof d.data === 'string') raw[r.col].push(Object.assign({}, d, { id: r.id })); }
-    else if (r.col === 'piano') OVR[r.id] = d; else if (r.col === 'schede') SCH[r.id] = d; else if (r.col === 'impostazioni' && r.id === 'obiettivi') CFG = Object.assign({}, d); });
+    else if (r.col === 'piano') OVR[r.id] = d; else if (r.col === 'schede') SCH[r.id] = d; else if (r.col === 'impostazioni' && r.id === 'obiettivi') CFG = Object.assign({}, d);
+    else if (OSPITE && r.col === 'impostazioni' && r.id === 'profilo') pf = d; else if (OSPITE && r.col === 'impostazioni' && r.id === 'settimana') { st = d.giorni; pg = d.programma; } });
+  PROF = pf && st ? pf : null; SETT = PROF ? st : null; L.PROGR = pg; if (PROF) { PROG_START = PLAN_FROM = mon(PROF.inizio); FC_EASY = PROF.fc_facile; }
   L.raw = raw; L.OVR = OVR; L.SCH = SCH; L.CFG = CFG; COLS.forEach(c => L.loaded[c] = 1);
 }
 /* X = dati che il Diario attuale non legge: zone FC, VO2max, singoli alimenti, curva Body Battery, storico Strava */

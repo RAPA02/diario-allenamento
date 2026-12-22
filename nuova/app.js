@@ -292,7 +292,8 @@ document.addEventListener('input', e => { if (e.target.id !== 'hue') return; ui.
 let animT = 0;
 const modoSeg = () => `<div class="modo" role="group" aria-label="Modalità">${['standard', 'atleta'].map(m => `<button data-act="modo" data-v="${m}" aria-pressed="${ui.modo === m}">${up1(m)}</button>`).join('')}</div>`;
 function render(anim) {
-  const app = $('#app'); CH = []; hideTip();
+  if (ui.ready && OSPITE && (!PROF || ob.on)) return obRender();
+  const app = $('#app'); CH = []; hideTip(); document.body.classList.remove('onb');
   vesti();
   document.documentElement.dataset.modo = ui.modo;
   const styles = `<div class="ctl"><div id="styles">${['vetro', 'colore', 'calmo'].map(s => `<button class="chip" data-act="stile" data-v="${s}" aria-pressed="${ui.stile === s}">${up1(s)}</button>`).join('')}<button class="chip pal" data-act="colori" aria-label="Colori e sfondo">${ico('colori')}</button></div></div>`;
@@ -324,7 +325,7 @@ function rail() {
   if (b.offsetWidth) { i.style.width = b.offsetWidth + 'px'; i.style.height = b.offsetHeight + 'px'; i.style.transform = `translate(${b.offsetLeft}px,${b.offsetTop}px)`; }
 }
 function selMu() { document.querySelectorAll('.fig .mu').forEach(g => g.classList.toggle('sel', g.dataset.mu === ui.mu)); }
-function go(t) { closeSheet(); if (!V[t]) t = ui.modo === 'atleta' ? 'oggi' : 'home'; ui.modo = modoDi(t); const same = t === ui.tab; ui.tab = t; if (!same) ui.day = ui.mese = null; try { history.replaceState(null, '', '#' + t); } catch (e) { } window.scrollTo(0, 0); render(true); }
+function go(t) { closeSheet(); if (OSPITE && !VS[t]) t = 'home'; if (!V[t]) t = ui.modo === 'atleta' ? 'oggi' : 'home'; ui.modo = modoDi(t); const same = t === ui.tab; ui.tab = t; if (!same) ui.day = ui.mese = null; try { history.replaceState(null, '', '#' + t); } catch (e) { } window.scrollTo(0, 0); render(true); }
 function cambiaModo(m) { if (m === ui.modo) { closeSheet(); return; } ls('modo', m); go(PONTE[ui.tab] || 'andamenti'); }
 
 /* ============================================================ pannello */
@@ -332,7 +333,7 @@ function openSheet(h) { const s = $('#sheet'); s.innerHTML = '<div class="grab">
 function closeSheet() { document.body.classList.remove('open'); }
 function menu() {
   const sez = nav().filter(n => !n[2]);
-  openSheet(`${sez.length ? `<div class="soloM"><h2>Sezioni</h2><div class="mn">${sez.map(n => `<button data-act="tab" data-v="${n[0]}" ${n[0] === ui.tab ? 'aria-current="page"' : ''}>${ico(n[0])}${n[1]}</button>`).join('')}</div></div>` : ''}<h2>Impostazioni</h2><h3>Modalità</h3>${modoSeg()}<p class="cap" style="margin:8px 0 16px">Standard per la giornata e la scheda. Atleta con tutti i dati e le analisi.</p><div class="mn"><button data-act="colori">${ico('colori')}Colori</button><button data-act="sync"><svg class="i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.300 6M20 5v6h-6"/></svg>Aggiorna dati</button><button data-act="esci"><svg class="i" viewBox="0 0 24 24"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9"/></svg>Esci</button></div><p class="cap">Foto: Eduardo Battaglia, CC BY-SA 2.0, colori modificati.</p>`);
+  openSheet(`${sez.length ? `<div class="soloM"><h2>Sezioni</h2><div class="mn">${sez.map(n => `<button data-act="tab" data-v="${n[0]}" ${n[0] === ui.tab ? 'aria-current="page"' : ''}>${ico(n[0])}${n[1]}</button>`).join('')}</div></div>` : ''}<h2>Impostazioni</h2>${OSPITE ? '' : `<h3>Modalità</h3>${modoSeg()}<p class="cap" style="margin:8px 0 16px">Standard per la giornata e la scheda. Atleta con tutti i dati e le analisi.</p>`}<div class="mn ${OSPITE ? 'due' : ''}">${OSPITE && PROF ? `<button data-act="progr">${ico('piano')}Programma</button>` : ''}<button data-act="colori">${ico('colori')}Colori</button><button data-act="sync"><svg class="i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.300 6M20 5v6h-6"/></svg>Aggiorna dati</button><button data-act="esci"><svg class="i" viewBox="0 0 24 24"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9"/></svg>Esci</button></div><p class="cap">Foto: Eduardo Battaglia, CC BY-SA 2.0, colori modificati.</p>`);
 }
 function seduta(d) {
   const p = S.piano[d], g = S.S.palestra.filter(x => x.data === d), r = A.runs.filter(x => x.d === d), w = A.acts.filter(x => x.d === d && x.t === 'palestra')[0]; let h = `<p class="eye">${GG[dow(d)]} ${dd(d)} ${mm(d)}</p><h2>${esc(p ? pTit(d) : 'Fuori dal piano')}</h2>`;
@@ -366,7 +367,7 @@ document.addEventListener('click', e => {
   const mu = e.target.closest('[data-mu]'); if (mu) { ui.mu = ui.mu === mu.dataset.mu ? null : mu.dataset.mu; render(false); return; }
   if (e.target.id === 'scrim' || e.target.closest('.grab')) { closeSheet(); return; }
   const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act, v = b.dataset.v;
-  if (a === 'modo') cambiaModo(v); else if (ui.ready && azione(a, v) !== false) return; else if (a === 'tab') go(v); else if (a === 'altro') menu(); else if (a === 'dett') { hideTip(); dettaglio(v); } else if (a === 'seduta') { hideTip(); seduta(v); }
+  if (OSPITE && ui.ready && ospiteAzione(a, v, b)) return; if (a === 'modo') cambiaModo(v); else if (ui.ready && azione(a, v) !== false) return; else if (a === 'tab') go(v); else if (a === 'altro') menu(); else if (a === 'dett') { hideTip(); dettaglio(v); } else if (a === 'seduta') { hideTip(); seduta(v); }
   else if (a === 'run') { ui.run = v; if (ui.tab !== 'corsa') go('corsa'); else render(true); }
   else if (a === 'gg') { ui.gg = +v; render(true); } else if (a === 'day') { ui.day = v; render(true); } else if (a === 'mese') { ui.mese = v; render(true); } else if (a === 'anno') { ui.anno = v; render(true); }
   else if (a === 'esci') esci();
@@ -380,7 +381,7 @@ addEventListener('hashchange', () => { const t = location.hash.slice(1); if (V[t
 
 /* ============================================================ avvio */
 let busy = false;
-const ricalcola = () => { ui.err = null; S = build(); calc(); ui.ready = true; };
+const ricalcola = () => { ui.err = null; S = build(); calc(); ui.ready = true; if (OSPITE) { ui.modo = 'standard'; if (!VS[ui.tab]) ui.tab = 'home'; } };
 async function load(man) {
   if (busy || !acceso) return; busy = true; const first = !ui.ready; if (first) { ui.err = null; render(false); }
   try { await loadPayload(); ricalcola(); } catch (e) { console.error(e); ui.err = errText(e); if (!first && man) toast(ui.err); }
