@@ -229,6 +229,7 @@ svg.i{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke
 .anim .card{animation:cardin .75s ease var(--dl,0s) backwards}
 @keyframes cardin{from{opacity:0;transform:translateY(14px)}}
 .anim .hd h1,.anim .hd .sub,.anim .eye{animation:fade .55s ease backwards}
+.oga .mz{order:9}.prw .rows{margin-top:12px}.oga .lc{--h:120px}
 /* ---- tablet */
 @media(min-width:700px){.grid{gap:14px}.card.c3,.card.c4{grid-column:span 1}}
 /* ---- PC */
@@ -245,7 +246,7 @@ svg.i{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke
 .grid{flex:1;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:minmax(292px,1fr);gap:14px}
 .card{padding:18px 20px}.card.half{padding:18px 20px}
 .card.c3,.card.half{grid-column:span 3}.card.c4{grid-column:span 4}.card.c5{grid-column:span 5}.card.c6{grid-column:span 6}.card.c7{grid-column:span 7}.card.c9{grid-column:span 9}.card.c12{grid-column:span 12}
-.card.tall{grid-row:span 2}
+.card.tall{grid-row:span 2}.oga .mz{order:0}.prw{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:20px;align-items:center}.prw .rows{margin:0}.prw .ring{width:min(80%,190px)}
 .card.tap:hover{transform:translateY(-3px)}
 .half .big,.big{font-size:46px}.half .ring,.ring{width:min(72%,220px)}.ring b{font-size:62px}.ring.sm{width:min(58%,170px)}.ring.sm b{font-size:38px}
 .lc{--h:120px}.big-lc .lc{--h:clamp(190px,30vh,330px)}
@@ -266,4 +267,5 @@ svg.i{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke
 #sheet{bottom:auto;top:50%;transform:translateY(-40%) scale(.97);opacity:0;transition:.35s var(--ease),visibility 0s .35s}.open #sheet{transform:translateY(-50%);opacity:1;transition:.35s var(--ease)}.grab{display:none}#sheet{padding-top:22px}
 .short .grid{grid-auto-rows:minmax(150px,auto)}
 }
+@media(min-width:1080px) and (max-width:1299px){.oga .card.c3{grid-column:span 6}.oga .card.c6{grid-column:span 12}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition-duration:.01s!important}}

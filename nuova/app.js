@@ -49,13 +49,15 @@ function calc() {
   a.run = d => (S.piano[d] && S.piano[d].tipo === 'run') || a.runs.some(r => r.d === d);
   a.tgt = d => { const o = S.obiettivi, r = a.run(d); return { k: o.kcal + (r ? o.kcal_corsa : 0), p: o.p, c: o.c + (r ? o.c_corsa : 0), g: o.g }; };
   a.pesoM = (d, n = 7) => avg(S.S.peso.filter(p => p.data <= d && p.data > dAdd(d, -n)).map(p => p.kg));
-  /* prontezza: scarto dalla media degli ultimi 28 giorni, in deviazioni standard; 50 = giornata tipica */
-  const hist = k => range(dAdd(t, -28), 28).map(d => m[d] && m[d][k]).filter(v => v != null);
-  const z = (v, h, mn) => { if (v == null || h.length < 5) return null; const q = avg(h), sd = Math.max(mn, Math.sqrt(avg(h.map(x => (x - q) ** 2)))); return Math.max(-2.5, Math.min(2.5, (v - q) / sd)); };
-  const T = m[t] || {}, Y = m[dAdd(t, -1)] || {};
-  a.pr = [['Sonno', T.sleep, 'sleep', .5, .30, 1, v => hm(v), d => hm(Math.abs(d))], ['Body Battery', T.bb, 'bb', 8, .35, 1, v => nf(v), d => nf(Math.abs(d))], ['FC a riposo', T.rhr, 'rhr', 1.5, .25, -1, v => nf(v) + ' bpm', d => nf(Math.abs(d))], ['Stress di ieri', Y.stress, 'stress', 5, .10, -1, v => nf(v), d => nf(Math.abs(d))]]
-    .map(([n, v, k, mn, w, sg, f, fd]) => { const h = hist(k), q = z(v, h, mn); return { n, v, w, z: q == null ? null : q * sg, dl: v != null && h.length ? v - avg(h) : null, f, fd, n28: h.length }; });
-  const ok = a.pr.filter(x => x.z != null), tw = sum(ok.map(x => x.w)); a.score = tw >= .5 ? Math.round(Math.max(5, Math.min(95, 50 + 20 * sum(ok.map(x => x.z * x.w)) / tw))) : null;
+  /* prontezza di un giorno: scarto dalla media dei 28 giorni precedenti, in deviazioni standard; 50 = giornata tipica */
+  a.pront = d => {
+    const hist = k => range(dAdd(d, -28), 28).map(x => m[x] && m[x][k]).filter(v => v != null);
+    const z = (v, h, mn) => { if (v == null || h.length < 5) return null; const q = avg(h), sd = Math.max(mn, Math.sqrt(avg(h.map(x => (x - q) ** 2)))); return Math.max(-2.5, Math.min(2.5, (v - q) / sd)); };
+    const T = m[d] || {}, Y = m[dAdd(d, -1)] || {};
+    const pr = [['Sonno', T.sleep, 'sleep', .5, .30, 1, v => hm(v), d => hm(Math.abs(d))], ['Body Battery', T.bb, 'bb', 8, .35, 1, v => nf(v), d => nf(Math.abs(d))], ['FC a riposo', T.rhr, 'rhr', 1.5, .25, -1, v => nf(v) + ' bpm', d => nf(Math.abs(d))], [d === t ? 'Stress di ieri' : 'Stress del giorno prima', Y.stress, 'stress', 5, .10, -1, v => nf(v), d => nf(Math.abs(d))]]
+      .map(([n, v, k, mn, w, sg, f, fd]) => { const h = hist(k), q = z(v, h, mn); return { n, v, w, z: q == null ? null : q * sg, dl: v != null && h.length ? v - avg(h) : null, f, fd, n28: h.length }; });
+    const ok = pr.filter(x => x.z != null), tw = sum(ok.map(x => x.w)); return { pr, sc: tw >= .5 ? Math.round(Math.max(5, Math.min(95, 50 + 20 * sum(ok.map(x => x.z * x.w)) / tw))) : null };
+  };
   A = a;
 }
 const lunedi = d => mon(d), settOre = d => sum(range(lunedi(d), 7).map(x => A.min[x] || 0)) / 60;
@@ -103,27 +105,21 @@ const serieTxt = s => { const u = [...new Set(s.map(x => x.rip + '×' + kgf(x.kg
 
 /* ============================================================ sezioni */
 const V = {
+  /* in cima è uguale a Oggi di Standard; sotto i dati in più, letti anch'essi sul giorno scelto */
   oggi() {
-    const t = S.oggi, m = S.G.m[t] || {}, sc = A.score, p = S.piano[t], o = S.obiettivi, ws = lunedi(t), wd = range(ws, 7), f = A.food(t), tg = A.tgt(t);
-    const stato = sc == null ? 'in arrivo' : sc >= 60 ? 'ottimo' : sc >= 42 ? 'nella norma' : 'sotto tono';
-    const c14 = range(dAdd(t, -13), 14), mv = (d, n) => sum(range(dAdd(d, 1 - n), n).map(x => A.min[x] || 0)) / n, a7 = c14.map(d => mv(d, 7)), a28 = c14.map(d => mv(d, 28)), rap = last(a7) / last(a28);
-    const pg = range(dAdd(t, -20), 21).map(d => A.pesoM(d)), pa = last(pg), pa0 = A.pesoM(dAdd(t, -7)), att = o.base_kg + dDiff(t, o.base_data) / 7 * o.ritmo_kg_sett;
-    const km = sum(A.runs.filter(r => r.d >= ws && r.d <= t).map(r => r.km)), ses = wd.filter(d => A.gymD.includes(d)).length, gap = Math.round((o.mezza_stima_s - o.mezza_obiettivo_s) / 60);
-    let sed;
-    if (p && p.tipo === 'gym') { const E = S.schede[t].esercizi, dn = S.S.palestra.filter(x => x.data === t);
-      sed = `<div class="cap" style="font-size:19px;color:#fff;font-weight:600">${esc(p.titolo)}</div><div class="fill" style="justify-content:flex-start">${E.slice(0, 5).map(e => { const x = dn.find(q => q.esercizio === e.nome), g = suggestV1(e._v1, t); return `<div class="mb" style="grid-template-columns:1fr auto;padding:3.5px 0"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(e.nome)}</span><span>${x ? (x.saltato ? 'saltato' : (x.serie[0] ? `${x.serie.length}×${x.serie[0].rip}` : '')) : `${g.n}×${g.rip}${g.kg ? ' · ' + kgf(g.kg) : ''}`}</span></div>`; }).join('')}</div><div class="ft dot">${dn.length ? `${dn.length} di ${E.length} esercizi fatti` : 'Tocca per la scheda completa'}</div>`; }
-    else sed = `<div class="cap" style="font-size:19px;color:#fff;font-weight:600">${esc(pTit(t) || 'Riposo')}</div><div class="cap" style="margin-top:6px">${p && p.tipo === 'run' ? `Tetto ${o.fc_facile} battiti, ritmo da chiacchiera.` : 'Cammina, dormi, mangia ai target.'}</div><div class="ft dot">Domani: ${esc(pTit(dAdd(t, 1)))}</div>`;
-    return { eye: `${GG[dow(t)]} · ${dd(t)} ${mm(t)} · Settimana ${progWeek(t)}`, h: `Recupero <span>${stato}.</span>${sc == null ? '' : `<br>Prontezza ${N(sc)}.`}`,
-      sub: [m.sleep && hm(m.sleep) + ' di sonno', m.rhr && 'FC a riposo ' + nf(m.rhr), m.bb && 'Body Battery ' + nf(m.bb)],
-      cards: [
-        card('c3 tall', 'Prontezza', sc == null ? '' : sc >= 60 ? 'Alta' : sc >= 42 ? 'Normale' : 'Bassa', ring(sc || 0, '--li', `<b>${N(sc)}</b><em>su 100</em>`) + `<p class="cap" style="text-align:center;margin-bottom:12px">50 è una tua giornata tipica, sugli ultimi 28 giorni.</p><div class="rows">${A.pr.map(x => `<div class="row" ${tipA(`<b>${x.n}</b>pesa ${Math.round(x.w * 100)}% sulla prontezza, media di ${x.n28} giorni`)}><span>${x.n}</span><span>${x.v == null ? '–' : x.f(x.v)}<small>${x.dl == null ? '' : (x.dl >= 0 ? '↑ ' : '↓ ') + x.fd(x.dl)}</small></span></div>`).join('')}</div><div class="ft">Indice stimato da me, non un valore Garmin.</div>`),
-        card('c3', 'Volume settimana', `${ses} pesi · ${nf(km, 1)} km`, `<div class="big">${N(settOre(t), 1)}<small>ore</small></div><div class="cap">${dS(ws)} – ${dS(wd[6])} · scorsa ${nf(settOre(dAdd(t, -7)), 1)} ore</div><div class="fill">${bars(wd.map(d => ({ v: A.min[d] || 0, l: GG[dow(d)][0], tip: `<b>${dG(d)}</b>${A.min[d] ? A.min[d] + ' minuti' : d > t ? 'In programma: ' + esc(pTit(d)) : 'Riposo'}` })), '--mint')}</div>`),
-        card('c3', 'Seduta di oggi', p && p.tipo !== 'rest' ? (fatto(t) ? 'Fatta' : 'Da fare') : 'Riposo', sed, { act: 'seduta', v: t }),
-        card('c3 half', 'Mezza', gap > 0 ? `−${gap} min` : 'Ci sei', `<div class="fill" style="margin:0"><div class="big">${N(o.mezza_stima_s / 60, 0, 'n') && hms(o.mezza_stima_s).slice(0, 4)}</div><div class="cap" style="color:#fff;font-weight:600">Stima di oggi</div><div class="cap">Obiettivo sotto 2:00. Forbice ${hms(o.mezza_min_s).slice(0, 4)}–${hms(o.mezza_max_s).slice(0, 4)}</div></div>`, { act: 'tab', v: 'mezza' }),
-        card('c3 half', 'Carburante', nf(tg.k), `<div style="flex:1;display:grid;place-items:center">${ring([(f ? f.k : 0) / tg.k * 100, (f ? f.p : 0) / tg.p * 100], ['--or', '--ye'], `<b>${N(f ? f.k : 0)}</b><em>kcal</em>`, 7, 'sm')}</div><div class="cap" style="text-align:center">Proteine ${nf(f ? f.p : 0)} di ${nf(tg.p)} g</div>`, { act: 'tab', v: 'cibo' }),
-        card('c3', 'Carico', '14 giorni', `<div class="fill" style="margin:0">${line([{ v: a28, c: '--cy', fill: .32, lo: 0, hi: Math.max(...a7, ...a28) }, { v: a7, c: '--or', lo: 0, hi: Math.max(...a7, ...a28) }], { tips: c14.map((d, i) => `<b>${dG(d)}</b>7 giorni: ${nf(a7[i])} min al giorno<br>28 giorni: ${nf(a28[i])} min al giorno`) })}</div><div class="tri" style="margin-top:12px;text-align:left"><div>28 giorni<b>${nf(last(a28))} min</b></div><div>7 giorni<b>${nf(last(a7))} min</b></div><div>Crescita<b>${rap > 1.3 ? 'alta' : rap < .8 ? 'in calo' : 'regolare'}</b></div></div>`),
-        card('c3', 'Corpo', pa0 && pa ? sgn(pa - pa0, 2) + ' kg/sett' : '', `<div class="big">${N(pa, 1)}<small>kg</small></div><div class="cap">Media 7 giorni. Attesi ${nf(att, 1)} kg per la massa.</div><div class="fill">${line([{ v: pg, c: '--vi', fill: .3, fine: 1, lo: Math.min(...pg.filter(Boolean), att) - .3, hi: Math.max(...pg, att) + .3 }], { ref: [{ v: att }], tips: range(dAdd(t, -20), 21).map((d, i) => `<b>${dG(d)}</b>media ${nf(pg[i], 2)} kg${(q => q ? '<br>bilancia ' + nf(q.kg, 1) + ' kg' : '')(S.S.peso.find(x => x.data === d))}`) })}</div>`)
-      ] };
+    const t = S.oggi, d = sday(), fut = d > t, r = fut ? t : d, o = S.obiettivi, v = testaGiorno(d, 'c3'), { pr, sc } = A.pront(d), ws = lunedi(d), wd = range(ws, 7), al = d === t ? '' : ` al ${dS(r)}`;
+    const c14 = range(dAdd(r, -13), 14), mv = (x, n) => sum(range(dAdd(x, 1 - n), n).map(q => A.min[q] || 0)) / n, a7 = c14.map(x => mv(x, 7)), a28 = c14.map(x => mv(x, 28)), rap = last(a28) ? last(a7) / last(a28) : 1;
+    const g21 = range(dAdd(r, -20), 21), pg = g21.map(x => A.pesoM(x)), pv = pg.filter(x => x != null), pa = last(pg), pa0 = A.pesoM(dAdd(r, -7)), att = o.base_kg + dDiff(r, o.base_data) / 7 * o.ritmo_kg_sett;
+    const km = sum(A.runs.filter(x => x.d >= ws && x.d <= wd[6]).map(x => x.km)), ses = wd.filter(x => A.gymD.includes(x)).length, gap = Math.round((o.mezza_stima_s - o.mezza_obiettivo_s) / 60);
+    v.eye += ` · Settimana ${progWeek(d)}`; v.cls = 'std oga';
+    v.cards.push(
+      card('c3', 'Peso', pa0 && pa ? sgn(pa - pa0, 2) + ' kg/sett' : '', `<div class="big">${N(pa, 1)}<small>kg</small></div><div class="cap">Media 7 giorni${al}. Attesi ${nf(att, 1)} kg per la massa.</div>${pv.length > 1 ? `<div class="fill">${line([{ v: pg, c: '--vi', fill: .3, fine: 1, lo: Math.min(...pv, att) - .3, hi: Math.max(...pv, att) + .3 }], { ref: [{ v: att }], tips: g21.map((x, i) => `<b>${dG(x)}</b>${pg[i] == null ? 'Nessun peso' : `media ${nf(pg[i], 2)} kg`}${(q => q ? '<br>bilancia ' + nf(q.kg, 1) + ' kg' : '')(S.S.peso.find(q => q.data === x))}`) })}</div>` : ''}`),
+      card('c3 mz', 'Mezza', gap > 0 ? `−${gap} min` : 'Ci sei', `<div class="big">${hms(o.mezza_stima_s).slice(0, 4)}</div><div class="cap" style="color:#fff;font-weight:600">Stima di oggi</div><div class="cap">Obiettivo sotto 2:00. Forbice ${hms(o.mezza_min_s).slice(0, 4)}–${hms(o.mezza_max_s).slice(0, 4)}</div>`, { act: 'tab', v: 'mezza' }),
+      fut || sc == null && pr.every(x => x.v == null) ? card('c6', 'Prontezza', '', `<p>${fut ? 'Si calcola la mattina stessa, con la notte e il recupero del giorno.' : 'Per questo giorno mancano i dati del Garmin.'}</p>`)
+        : card('c6 prz', 'Prontezza', sc == null ? '' : sc >= 60 ? 'Alta' : sc >= 42 ? 'Normale' : 'Bassa', `<div class="prw"><div>${ring(sc || 0, '--li', `<b>${N(sc)}</b><em>su 100</em>`)}<p class="cap" style="text-align:center">${sc == null ? 'Dati ancora parziali.' : '50 è una tua giornata tipica.'}</p></div><div class="rows">${pr.map(x => `<div class="row" ${tipA(`<b>${x.n}</b>pesa ${Math.round(x.w * 100)}% sulla prontezza, media di ${x.n28} giorni`)}><span>${x.n}</span><span>${x.v == null ? '–' : x.f(x.v)}<small>${x.dl == null ? '' : (x.dl >= 0 ? '↑ ' : '↓ ') + x.fd(x.dl)}</small></span></div>`).join('')}</div></div><div class="ft">Indice stimato da me, non un valore Garmin.</div>`),
+      card('c3', 'Volume settimana', `${ses} pesi · ${nf(km, 1)} km`, `<div class="big">${N(settOre(d), 1)}<small>ore</small></div><div class="cap">${dS(ws)} – ${dS(wd[6])} · prima ${nf(settOre(dAdd(d, -7)), 1)} ore</div><div class="fill">${bars(wd.map(x => ({ v: A.min[x] || 0, lite: x !== d, l: GG[dow(x)][0], tip: `<b>${dG(x)}</b>${A.min[x] ? A.min[x] + ' minuti' : x >= t ? 'In programma: ' + esc(pTit(x) || 'Riposo') : 'Riposo'}` })), '--mint')}</div>`),
+      card('c3', 'Carico', '14 giorni', `<div class="fill" style="margin:0">${line([{ v: a28, c: '--cy', fill: .32, lo: 0, hi: Math.max(1, ...a7, ...a28) }, { v: a7, c: '--or', lo: 0, hi: Math.max(1, ...a7, ...a28) }], { tips: c14.map((x, i) => `<b>${dG(x)}</b>7 giorni: ${nf(a7[i])} min al giorno<br>28 giorni: ${nf(a28[i])} min al giorno`) })}</div><div class="tri" style="margin-top:12px;text-align:left"><div>28 giorni<b>${nf(last(a28))} min</b></div><div>7 giorni<b>${nf(last(a7))} min</b></div><div>Crescita<b>${rap > 1.3 ? 'alta' : rap < .8 ? 'in calo' : 'regolare'}</b></div></div>`));
+    return v;
   },
   forza() {
     const t = S.oggi, ld = last(A.gymD), gl = A.gym.filter(x => x.data === ld), M = musc(ui.gg), names = [...new Set(A.gym.map(x => x.esercizio))];
