@@ -89,12 +89,12 @@ function suggestV1(e, d) {
     if (extra.length) why = 'Seduta adattata (' + extra.join(', ') + ')' + (mod.motivo ? ' per ' + mod.motivo : '') + '. ' + why.replace(/Tutte le serie al massimo[^.]*\./, '').replace(/sali di [^.]*\./, ''); }
   return { n, kg, rip, why, up };
 }
-/* altro utente: dalle sue corse di almeno 3 km. Più la corsa è corta e più la forbice è larga, perché mancano prove sulla distanza */
+/* altro utente: dalle sue corse. Se negli ultimi 70 giorni ce n'è una di almeno 9 km conta quella, altrimenti da 3 km in su con una forbice più larga */
 function mezzaOspite(from) {
-  let b = null; allCardio().forEach(x => { const km = numv(x.km), s = numv(x.durata_s); if (x.tipo !== 'corsa' || x.data < from || !(km >= 3) || !(s / km > 150 && s / km < 780)) return; const p = s * Math.pow(21.0975 / km, 1.06); if (!b || p < b.p) b = { p, km, d: x.data }; });
-  if (!b) return { s: null, lo: null, hi: null, src: '' };
+  const R = L.W.filter(x => gType(x.n) === 'corsa' && x.s.slice(0, 10) >= from && x.km >= 3 && x.du / x.km > 150 && x.du / x.km < 780).map(x => ({ p: x.du * Math.pow(21.0975 / x.km, 1.06), km: x.km, d: x.s.slice(0, 10), in: /interno|indoor|chiuso/i.test(x.n) })), l = R.filter(x => x.km >= 9);
+  const b = (l.length ? l : R).sort((x, y) => x.p - y.p)[0]; if (!b) return { s: null, lo: null, hi: null, src: '' };
   const c = b.km >= 15 ? [.97, 1.04] : b.km >= 9 ? [.95, 1.07] : [.92, 1.12];
-  return { s: b.p, lo: b.p * c[0], hi: b.p * c[1], src: `Dalla corsa del ${sh(b.d)}, ${fmtKg1(b.km)} km (Riegel 1,06).${b.km < 9 ? ' Con corse più lunghe diventa più affidabile.' : ''}` };
+  return { s: b.p, lo: b.p * c[0], hi: b.p * c[1], src: `Dalla corsa del ${sh(b.d)}, ${fmtKg1(b.km)} km${b.in ? ' al chiuso, dove la distanza è meno precisa' : ''} (Riegel 1,06).${b.km < 9 ? ' Con corse più lunghe diventa più affidabile.' : ''}` };
 }
 function mezzaEst() {
   const from = dAdd(todayL(), -70); let best = null; if (OSPITE) return mezzaOspite(from);
