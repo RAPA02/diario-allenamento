@@ -87,7 +87,7 @@ function edDraw(apri) {
 function rifai(anim) { applyProva(); S = build(); calc(); render(!!anim); }
 function voce(d, e, serie, x) { return { col: 'palestra', data: d, gruppo: e.gruppo, esercizio: e.nome, serie, ...x, base: realKey(realEx(d, e.nome)), creato: new Date().toISOString() }; }
 const exId = (d, e) => d + '-' + kslug(e.nome);
-async function salva(l, msg) { const pr = l.map(([id, v]) => saveProva(id, v)); rifai(); const ok = (await Promise.all(pr)).every(Boolean); toast(ok ? msg : 'Segnato, ma solo finché la pagina resta aperta'); }
+async function salva(l, msg) { const pr = l.map(([id, v]) => saveProva(id, v)); rifai(); const ok = (await Promise.all(pr)).every(Boolean); toast(ok ? msg : 'Segnato sul telefono, lo invio quando torna la rete'); }
 function azione(a, v) {
   if (a === 'sd') { ui.sd = v && v !== S.oggi ? v : null; render(false); }
   else if (a === 'wk') { const d = dAdd(sday(), +v); if (S.piano[d]) { ui.sd = d === S.oggi ? null : d; render(false); } }

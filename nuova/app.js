@@ -305,7 +305,7 @@ function cambiaModo(m) { if (m === ui.modo) { closeSheet(); return; } ls('modo',
 function openSheet(h) { const s = $('#sheet'); s.innerHTML = '<div class="grab"></div>' + h; s.scrollTop = 0; document.body.classList.add('open'); s.focus({ preventScroll: true }); }
 function closeSheet() { document.body.classList.remove('open'); }
 function menu() {
-  openSheet(`<h2>Modalità</h2>${modoSeg('')}<p class="cap" style="margin:8px 0 16px">Standard per la giornata e la scheda. Atleta con tutti i dati e le analisi.</p>${ui.modo === 'atleta' ? '<h2 style="font-size:19px">Sezioni</h2>' : ''}<div class="mn">${nav().filter(n => !n[2]).map(n => `<button data-act="tab" data-v="${n[0]}" ${n[0] === ui.tab ? 'aria-current="page"' : ''}>${ico(n[0])}${n[1]}</button>`).join('')}<button data-act="sync"><svg class="i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.300 6M20 5v6h-6"/></svg>Aggiorna dati</button><button data-act="colori">${ico('colori')}Colori</button></div><p class="cap">Foto: Eduardo Battaglia, CC BY-SA 2.0, colori modificati.</p>`);
+  openSheet(`<h2>Modalità</h2>${modoSeg('')}<p class="cap" style="margin:8px 0 16px">Standard per la giornata e la scheda. Atleta con tutti i dati e le analisi.</p>${ui.modo === 'atleta' ? '<h2 style="font-size:19px">Sezioni</h2>' : ''}<div class="mn">${nav().filter(n => !n[2]).map(n => `<button data-act="tab" data-v="${n[0]}" ${n[0] === ui.tab ? 'aria-current="page"' : ''}>${ico(n[0])}${n[1]}</button>`).join('')}<button data-act="sync"><svg class="i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.300 6M20 5v6h-6"/></svg>Aggiorna dati</button><button data-act="colori">${ico('colori')}Colori</button><button data-act="esci"><svg class="i" viewBox="0 0 24 24"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9"/></svg>Esci</button></div><p class="cap">Foto: Eduardo Battaglia, CC BY-SA 2.0, colori modificati.</p>`);
 }
 function seduta(d) {
   const p = S.piano[d], g = S.S.palestra.filter(x => x.data === d), r = A.runs.filter(x => x.d === d), w = A.acts.filter(x => x.d === d && x.t === 'palestra')[0]; let h = `<p class="eye">${GG[dow(d)]} ${dd(d)} ${mm(d)}</p><h2>${esc(p ? pTit(d) : 'Fuori dal piano')}</h2>`;
@@ -342,6 +342,7 @@ document.addEventListener('click', e => {
   if (a === 'modo') cambiaModo(v); else if (ui.ready && azione(a, v) !== false) return; else if (a === 'tab') go(v); else if (a === 'altro') menu(); else if (a === 'seduta') { hideTip(); seduta(v); }
   else if (a === 'run') { ui.run = v; if (ui.tab !== 'corsa') go('corsa'); else render(true); }
   else if (a === 'gg') { ui.gg = +v; render(true); } else if (a === 'day') { ui.day = v; render(true); } else if (a === 'mese') { ui.mese = v; render(true); } else if (a === 'anno') { ui.anno = v; render(true); }
+  else if (a === 'esci') esci();
   else if (a === 'colori') { hideTip(); colori(); }
   else if (a === 'stile' || a === 'sfondo' || a === 'tinta') { ui[a] = v; ls(a, v); segna(a, v); render(false); }
   else if (a === 'sync') { closeSheet(); load(true); }
@@ -352,14 +353,15 @@ addEventListener('hashchange', () => { const t = location.hash.slice(1); if (V[t
 
 /* ============================================================ avvio */
 let busy = false;
+const ricalcola = () => { applyProva(); ui.err = null; S = build(); calc(); ui.ready = true; };
 async function load(man) {
-  if (busy) return; busy = true; const first = !ui.ready; if (first) { ui.err = null; render(false); }
-  try { await loadPayload(man); applyProva(); ui.err = null; S = build(); calc(); ui.ready = true; } catch (e) { console.error(e); ui.err = errText(e && e.code); }
+  if (busy || !acceso) return; busy = true; const first = !ui.ready; if (first) { ui.err = null; render(false); }
+  try { await Promise.all([loadPayload(), loadProva()]); ricalcola(); } catch (e) { console.error(e); ui.err = errText(e); if (!first && man) toast(ui.err); }
   busy = false; if (first || !document.body.classList.contains('open')) render(first || man);
 }
 { const t = location.hash.slice(1); if (V[t]) { ui.tab = t; ui.modo = modoDi(t); } else ui.tab = ui.modo === 'atleta' ? 'oggi' : 'home'; }
-render(false);
-loadPriv().then(() => { if (ui.ready) { calc(); render(false); } });
-load(false);
-loadProva().then(ok => { if (ok && ui.ready && Object.keys(PV.items).length) rifai(); });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ui.ready) { load(false); loadProva().then(ok => { if (ok && !busy && !document.body.classList.contains('open')) rifai(); }); } });
+if (daCache()) ricalcola();
+render(ui.ready);
+entra();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') load(false); });
+addEventListener('online', () => load(false));

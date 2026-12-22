@@ -1,10 +1,10 @@
 # Diario Vetro (prova)
 
-Versione staccata del Diario: legge i dati veri, non li modifica mai. Non sostituisce `../index.html`.
+App separata dal Diario (`../index.html`), pubblicata in `/nuova/`. Legge i dati veri con la funzione `vetro_sync()`, non li modifica mai: scrive solo nella tabella `vetro_docs`. Entrambe rispondono solo all'account proprietario.
 
-- `dati.js`: query, stessa logica di piano e progressione della PWA, caricamento. `loadPayload()` è l'unico punto legato a dove gira la pagina (oggi il connettore Supabase in claude.ai).
-- `standard.js`: modalità Standard (oggi, scheda con inserimento, andamenti). `prova.js`: le serie segnate qui vanno nel database della pagina (`prova/`), non nel Diario.
-- `corpo.js`: figura muscolare e serie attribuite a ogni muscolo. `app.js`: modalità Atleta, interruttore, grafici, movimento. `stile.css`: vetro e i tre aspetti.
-- `privato.json` (storico, record, tappe) contiene dati personali: si pubblica solo con la pagina privata, mai nel repository.
+- `accesso.js`: login (sessione separata, `vetro-auth`), lettura, copia per l'uso offline, service worker. `dati.js`: stessa logica di piano e progressione del Diario.
+- `prova.js`: le serie segnate qui, in area di prova, con coda offline. `standard.js`: modalità Standard. `app.js`: modalità Atleta, colori, grafici. `corpo.js`: figura muscolare. `stile.css`: vetro, sfondi, stili.
+- A ogni rilascio aumentare `V` in `sw.js`.
+- Mai dati personali nel repository: storico, record e tappe stanno nella riga `privato` di `vetro_docs`.
 
 Foto: "Copper Mountain" di Eduardo Battaglia, CC BY-SA 2.0, da ubuntu-wallpapers, colori modificati. Le versioni modificate mantengono la stessa licenza. Font Manrope, SIL OFL 1.1.

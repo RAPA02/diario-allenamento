@@ -6,16 +6,6 @@ const WEEK = { 1: { k: 'PET', t: 'Petto e bicipiti', gym: 1 }, 2: { k: 'GAM', t:
   5: { k: 'RUN', t: 'Corsa facile', run: 1 }, 6: { k: 'SPA', t: 'Spalle e braccia', gym: 1 }, 0: { k: 'LUN', t: 'Lungo lento', run: 1 } };
 const RUNPLAN = { '2026-11-27': "25'", '2026-11-29': "35'", '2026-12-04': "30'", '2026-12-06': "40'", '2026-12-11': "30'+A", '2026-12-13': "45'", '2026-12-18': 'TEST', '2026-12-20': "40'" };
 const PROG_START = '2026-11-30', FC_EASY = 140, PLAN_FROM = '2026-11-23';
-const SB_SERVER = 'Supabase', SB_PROJECT = 'gzzkvdmijxizoohasquo';
-const SB_SQL = `select json_build_object(
-'m',(select coalesce(json_agg(r),'[]'::json) from (select to_char((ts at time zone 'Europe/Rome')::date,'YYYY-MM-DD') d, name n, round((case when name in ('dietary_energy','protein','carbohydrates','total_fat') then coalesce(max(qty) filter (where (ts at time zone 'Europe/Rome')::time='00:00'),sum(qty)) when name in ('step_count','sleep_analysis','active_energy') then max(qty) else avg(qty) end)::numeric,3) v, round(max((data->>'deep')::numeric) filter (where name='sleep_analysis'),2) deep, round(max((data->>'rem')::numeric) filter (where name='sleep_analysis'),2) rem from public.health_metrics where ts > now()-interval '400 days' and name in ('weight_body_mass','body_fat_percentage','lean_body_mass','resting_heart_rate','sleep_analysis','step_count','active_energy','dietary_energy','protein','carbohydrates','total_fat') group by 1,2) r),
-'w',(select coalesce(json_agg(w order by w.s),'[]'::json) from (select id, name n, to_char(start_ts at time zone 'Europe/Rome','YYYY-MM-DD"T"HH24:MI') s, round(duration_s::numeric) du, round(distance_km::numeric,2) km, round(hr_avg::numeric) fc, round(hr_max::numeric) fcmax, round(energy_kcal::numeric) kcal from public.workouts where start_ts > now()-interval '400 days' and source ilike '%connect%') w),
-'gd',(select coalesce(json_agg(x),'[]'::json) from (select to_char(d.day,'YYYY-MM-DD') d, d.data#>>'{movement,steps,value}' steps, d.data#>>'{heartRate,restingValue}' rhr, d.data#>>'{stress,avgLevel}' stress, d.data#>>'{bodyBattery,maxValue}' bb, d.data#>>'{bodyBattery,minValue}' bbmin, d.data#>>'{bodyBattery,latestValue}' bbnow, d.data#>>'{calories,burnedTotal}' ktot, d.data#>>'{calories,burnedActive}' kact, s.data->>'sleepTimeSeconds' sl, s.data->>'deepSleepSeconds' deep, s.data->>'remSleepSeconds' rem, s.data->>'lightSleepSeconds' light, s.data->>'awakeSleepSeconds' awake, b.data->'bodyBatteryValuesArray' curve from public.garmin_daily d left join public.garmin_daily s on s.kind='sleep' and s.day=d.day left join public.garmin_daily b on b.kind='body_battery' and b.day=d.day and b.day > current_date-3 where d.kind='daily_summary' and d.day > current_date-400) x),
-'ga',(select coalesce(json_agg(a order by a.s),'[]'::json) from (select id, type t, name n, to_char(start_local,'YYYY-MM-DD HH24:MI') s, round(duration_s::numeric) du, round(distance_km::numeric,2) km, round(hr_avg::numeric) fc, round(hr_max::numeric) fcmax, round(kcal::numeric) kcal, json_build_array(data->'hrTimeInZone_1',data->'hrTimeInZone_2',data->'hrTimeInZone_3',data->'hrTimeInZone_4',data->'hrTimeInZone_5') z, data->>'vO2MaxValue' vo2, data->>'averageRunningCadenceInStepsPerMinute' cad, data->>'elevationGain' el, data->>'fastestSplit_1000' f1, data->>'fastestSplit_5000' f5 from public.garmin_activities where start_local > now()-interval '400 days') a),
-'fs',(select coalesce(json_agg(f),'[]'::json) from (select to_char(day,'YYYY-MM-DD') d, entries e from public.fatsecret_daily where day > current_date-28) f),
-'docs',(select coalesce(json_agg(json_build_object('col',col,'id',id,'data',data)),'[]'::json) from public.diario_docs),
-'st',json_build_object('garmin',(select max(updated_at) from public.garmin_activities),'fs',(select max(updated_at) from public.fatsecret_daily),'peso',(select max(ts) from public.health_metrics where name='weight_body_mass'),'dic',(select max(updated_at) from public.diario_docs))) j`;
-
 const L = { db: null, raw: { palestra: [], cardio: [], pasti: [], peso: [], recupero: [], note: [] }, loaded: {}, OVR: {}, SCH: {}, CFG: {},
   M: {}, W: [], gAt: null, gErr: null, gOk: false, gBusy: false, dbErr: null };
 
@@ -167,15 +157,7 @@ function build() {
   };
 }
 
-/* ---------- Supabase (sola lettura) ---------- */
-function extractRows(res) {
-  let t = null; const p = res && res.payload;
-  if (typeof p === 'string') t = p; else if (p && typeof p.result === 'string') t = p.result; else if (res && res.content && res.content[0] && typeof res.content[0].text === 'string') t = res.content[0].text;
-  if (t == null) throw new Error('risposta vuota');
-  if (/^\s*\{/.test(t)) { try { const o = JSON.parse(t); if (typeof o.result === 'string') t = o.result; } catch (e) { } }
-  const mm = /<untrusted-data-[^>]*>\s*([\s\S]*?)\s*<\/untrusted-data-/.exec(t), body = mm ? mm[1] : t, a = body.indexOf('[');
-  if (a < 0) throw new Error('formato inatteso'); return JSON.parse(body.slice(a, body.lastIndexOf(']') + 1));
-}
+/* ---------- dati letti da Supabase ---------- */
 function ingestG(rows) {
   let j = rows && rows[0] && rows[0].j; if (typeof j === 'string') j = JSON.parse(j); if (!j) throw new Error('nessun dato');
   const M = {}, key = { weight_body_mass: 'kg', body_fat_percentage: 'fat', lean_body_mass: 'lean', resting_heart_rate: 'rhr', sleep_analysis: 'sleep', step_count: 'steps', active_energy: 'act', dietary_energy: 'fkcal', protein: 'fp', carbohydrates: 'fc', total_fat: 'fg' };
@@ -211,20 +193,4 @@ function applyPayload(j) {
   X.food = {}; (j.fs || []).forEach(f => { X.food[f.d] = Array.isArray(f.e) ? f.e : []; });
   X.day = {}; (j.gd || []).forEach(g => { X.day[g.d] = { light: numv(g.light), awake: numv(g.awake), bbnow: numv(g.bbnow), curve: Array.isArray(g.curve) ? g.curve : null }; });
   X.st = j.st || {};
-}
-/* Unico punto che dipende da dove gira la pagina. Sola lettura: qui non si scrive nulla nel Diario. */
-let mcpP = null;
-async function loadPayload(manual) {
-  if (!window.claude || typeof window.claude.use !== 'function') throw { code: 'nomcp' };
-  const mcp = await (mcpP = mcpP || window.claude.use('mcp')); if (!mcp) { mcpP = null; throw { code: 'nomcp' }; }
-  const cache = { staleTime: 2 * 60000, gcTime: 7 * 864e5 }; if (manual) cache.refresh = true;
-  const res = await mcp.callTool(SB_SERVER, 'execute_sql', { project_id: SB_PROJECT, query: SB_SQL }, { cache });
-  const rows = extractRows(res); applyPayload(rows[0].j); L.gAt = (res.cache && res.cache.storedAt) || Date.now();
-}
-async function loadPriv() { try { const r = await fetch('privato.json'); if (r.ok) X.priv = Object.assign(X.priv, await r.json()); } catch (e) { } }
-function errText(c) {
-  return { nomcp: 'Questa vista non può leggere i tuoi dati. Apri la pagina da claude.ai o dall\'app Claude con il tuo account.',
-    needs_reauth: 'Il connettore Supabase va ricollegato da claude.ai, Impostazioni, Connettori.', server_not_connected: 'Aggiungi il connettore Supabase da claude.ai, Impostazioni, Connettori.',
-    selection_required: 'Hai più connettori Supabase: scegli quale usare quando la pagina te lo chiede.', not_in_manifest: 'Serve il tuo consenso per leggere Supabase. Tocca Riprova e consenti.',
-    approval_required: 'Serve il tuo consenso per leggere Supabase. Tocca Riprova e consenti.', server_unavailable: 'Supabase non risponde in questo momento. Riprova tra poco.' }[c] || 'Dati non raggiungibili ora (' + (c || 'formato inatteso') + ').';
 }
