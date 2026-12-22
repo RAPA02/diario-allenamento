@@ -45,10 +45,10 @@ async function obFine() {
   /* rifacendo le domande, gli spostamenti già fatti per i giorni futuri non valgono più */
   Object.keys(L.OVR).filter(d => d >= t && L.OVR[d].tipo).forEach(d => l.push(['piano/' + d, { doc: L.OVR[d].libera ? { libera: true } : null }]));
   l.push(['impostazioni/settimana', { giorni: s.giorni, programma: r.prog }], ['peso/' + t, { data: t, kg: r.peso, fonte: 'app', creato: new Date().toISOString() }],
-    ['impostazioni/obiettivi', { kcal: k.kcal, kcal_base: k.kcal, kcal_corsa: k.kcal_corsa, p: k.p, c: k.c, g: k.g, ritmo: k.ritmo, peso_start: r.peso, data_start: inizio }],
+    ['impostazioni/obiettivi', { kcal: k.kcal, kcal_base: k.kcal, kcal_corsa: k.kcal_corsa, p: k.p, c: k.c, g: k.g, ritmo: k.ritmo, peso_start: r.peso, data_start: inizio, ...(L.CFG.mezza_obiettivo_s ? { mezza_obiettivo_s: L.CFG.mezza_obiettivo_s } : {}) }],
     ['impostazioni/profilo', { risposte: ob.r, inizio, fc_facile: k.fc, obiettivo: k.ob, creato: new Date().toISOString() }]);
   ob.on = false; ob.i = 0; ob.r = null; ob.err = ''; try { localStorage.removeItem('vetro-bozza'); } catch (e) { }
-  document.body.classList.remove('onb'); ui.sd = null; ui.tab = 'home'; window.scrollTo(0, 0); await salva(l, 'Piano creato');
+  document.body.classList.remove('onb'); ui.sd = null; ui.tab = 'home'; ui.modo = 'standard'; window.scrollTo(0, 0); await salva(l, 'Piano creato');
 }
 
 /* ============================================================ modifiche rapide */
@@ -130,6 +130,8 @@ function ospiteAzione(a, v, b) {
   else if (a === 'ripr') { closeSheet(); const l = futuri(v).filter(x => (L.OVR[x] || {}).tipo && !fattoG(x)); salva(l.map(x => ['piano/' + x, { doc: L.OVR[x].libera ? { libera: true } : null }]), 'Settimana come da programma'); }
   else if (a === 'kc') kcalS(ui.kc + +v);
   else if (a === 'kcok') { const o = L.CFG, q = ui.kc; closeSheet(); salva([['impostazioni/obiettivi', { ...o, kcal: q, c: o.c + Math.round((q - o.kcal) / 4) }]], `Obiettivo ${nf(q)} kcal`); }
+  else if (a === 'meta') metaS(); else if (a === 'mz') metaS(ui.mz + +v);
+  else if (a === 'mzok') { closeSheet(); salva([['impostazioni/obiettivi', { ...L.CFG, mezza_obiettivo_s: ui.mz }]], `Meta ${hms(ui.mz).slice(0, 4)}`); }
   else if (a === 'rifai') { closeSheet(); ob.on = true; ob.r = null; ob.i = 0; obRender(); window.scrollTo(0, 0); }
   else return false;
   return true;

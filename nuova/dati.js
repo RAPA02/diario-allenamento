@@ -26,7 +26,7 @@ const progWeek = d => Math.floor(dDiff(mon(d), PROG_START) / 7) + 1;
 const isDeload = d => { const n = progWeek(d); return n > 0 && n % 6 === 0; };
 
 /* ---------- unione dati (come v1) ---------- */
-function gType(n) { n = String(n || ''); if (/esegu|corsa|run/i.test(n)) return 'corsa'; if (/cicl|bici|bike|cycl/i.test(n)) return 'bici'; if (/cammin|walk|escurs|hik/i.test(n)) return 'cammino'; return 'palestra'; }
+function gType(n) { n = String(n || ''); if (/esegu|corsa|run/i.test(n)) return 'corsa'; if (/cicl|bici|bike|cycl/i.test(n)) return 'bici'; if (/cammin|walk|escurs|hik/i.test(n)) return 'cammino'; return OSPITE && !/forza|strength|funzion|functional|core|palestra|altro|other/i.test(n) ? 'altro' : 'palestra'; }
 const gWorkouts = () => L.W.map(w => ({ id: 'g-' + w.id, data: w.s.slice(0, 10), ora: w.s.slice(11, 16), nome: w.n, gt: gType(w.n), km: w.km, durata_s: w.du, fc_media: w.fc, fc_max: w.fcmax, kcal: w.kcal }));
 function allCardio() {
   const out = L.raw.cardio.slice();
@@ -89,8 +89,15 @@ function suggestV1(e, d) {
     if (extra.length) why = 'Seduta adattata (' + extra.join(', ') + ')' + (mod.motivo ? ' per ' + mod.motivo : '') + '. ' + why.replace(/Tutte le serie al massimo[^.]*\./, '').replace(/sali di [^.]*\./, ''); }
   return { n, kg, rip, why, up };
 }
+/* altro utente: dalle sue corse di almeno 3 km. Più la corsa è corta e più la forbice è larga, perché mancano prove sulla distanza */
+function mezzaOspite(from) {
+  let b = null; allCardio().forEach(x => { const km = numv(x.km), s = numv(x.durata_s); if (x.tipo !== 'corsa' || x.data < from || !(km >= 3) || !(s / km > 150 && s / km < 780)) return; const p = s * Math.pow(21.0975 / km, 1.06); if (!b || p < b.p) b = { p, km, d: x.data }; });
+  if (!b) return { s: null, lo: null, hi: null, src: '' };
+  const c = b.km >= 15 ? [.97, 1.04] : b.km >= 9 ? [.95, 1.07] : [.92, 1.12];
+  return { s: b.p, lo: b.p * c[0], hi: b.p * c[1], src: `Dalla corsa del ${sh(b.d)}, ${fmtKg1(b.km)} km (Riegel 1,06).${b.km < 9 ? ' Con corse più lunghe diventa più affidabile.' : ''}` };
+}
 function mezzaEst() {
-  const from = dAdd(todayL(), -70); let best = null;
+  const from = dAdd(todayL(), -70); let best = null; if (OSPITE) return mezzaOspite(from);
   L.raw.cardio.forEach(x => { if (x.tipo !== 'corsa' || !(x.seduta === 'test' || x.seduta === 'gara') || x.data < from) return;
     const km = numv(x.km), s = numv(x.durata_s); if (!km || !s || km < 3) return; const pred = s * Math.pow(21.0975 / km, 1.06); if (!best || pred < best.pred) best = { pred, src: x }; });
   if (best) return { s: best.pred, lo: best.pred * 0.97, hi: best.pred * 1.04, src: 'Da ' + (best.src.seduta === 'gara' ? 'gara' : 'test') + ' del ' + sh(best.src.data) + ', formula di Riegel 1,06.' };
@@ -144,7 +151,7 @@ function build() {
   const pasti = L.raw.pasti.map(x => ({ ...x, pasto: x.pasto ? x.pasto.charAt(0).toUpperCase() + x.pasto.slice(1) : 'Pasto', kcal: numv(x.kcal) || 0, p: numv(x.p) || 0, c: numv(x.c) || 0, g: numv(x.g) || 0, stima: x.stima !== false }));
   const recupero = L.raw.recupero.map(x => { const m = L.M[x.data] || {}; return { ...x, sonno_h: numv(x.sonno_h) != null ? numv(x.sonno_h) : m.sleep, qualita: x.qualita != null ? x.qualita : '–', energia: x.energia != null ? x.energia : '–' }; });
   const m = {}; Object.keys(L.M).forEach(d => { const g = L.M[d]; m[d] = { ...g }; });
-  const w = L.W.map(x => ({ id: x.id, n: { corsa: 'Corsa', bici: 'Bici', cammino: 'Camminata', palestra: 'Palestra' }[gType(x.n)], s: x.s, du: x.du || 0, km: x.km, fc: x.fc != null ? x.fc : '–', fcmax: x.fcmax, kcal: x.kcal != null ? x.kcal : '–' }));
+  const w = L.W.map(x => ({ id: x.id, n: { corsa: 'Corsa', bici: 'Bici', cammino: 'Camminata', palestra: 'Palestra' }[gType(x.n)] || x.n, s: x.s, du: x.du || 0, km: x.km, fc: x.fc != null ? x.fc : '–', fcmax: x.fcmax, kcal: x.kcal != null ? x.kcal : '–' }));
   const est = mezzaEst(), t = L.gAt ? new Date(L.gAt) : null;
   const connErr = L.gErr && ['owner', 'auth'].indexOf(L.gErr) >= 0;
   const allLoaded = L.db ? COLS.every(c => L.loaded[c]) : true;
@@ -154,7 +161,7 @@ function build() {
     stato: L.dbErr ? 'errore' : !allLoaded || (!L.gOk && !L.gErr) ? 'caricamento' : connErr ? 'errore' : 'ok',
     errTxt: L.dbErr || (L.gErr ? gErrText(L.gErr) : ''),
     obiettivi: { kcal: cfg('kcal'), kcal_corsa: cfg('kcal_corsa'), p: cfg('p'), c: cfg('c'), c_corsa: Math.round(cfg('kcal_corsa') / 4), g: cfg('g'), ritmo_kg_sett: cfg('ritmo'), base_kg: cfg('peso_start'), base_data: cfg('data_start'),
-      mezza_obiettivo_s: cfg('mezza_obiettivo_s'), mezza_stima_s: est.s, mezza_min_s: est.lo, mezza_max_s: est.hi, mezza_src: est.src, fc_facile: FC_EASY, scarico_ogni: 6 },
+      mezza_obiettivo_s: OSPITE ? numv(L.CFG.mezza_obiettivo_s) : cfg('mezza_obiettivo_s'), mezza_stima_s: est.s, mezza_min_s: est.lo, mezza_max_s: est.hi, mezza_src: est.src, fc_facile: FC_EASY, scarico_ogni: 6 },
     S: { palestra, cardio, pasti, peso, recupero, note: L.raw.note.slice() },
     schede, piano,
     G: { m, w, letto: t ? t.getFullYear() + '-' + p2(t.getMonth() + 1) + '-' + p2(t.getDate()) + 'T' + p2(t.getHours()) + ':' + p2(t.getMinutes()) : oggi + 'T--:--' },
