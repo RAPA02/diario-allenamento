@@ -29,7 +29,9 @@ const nav = () => ui.modo === 'atleta' ? NAV : NAVS, modoDi = t => NAVS.some(n =
 const PONTE = { home: 'oggi', scheda: 'forza', andamenti: 'salute', oggi: 'home', forza: 'scheda', piano: 'scheda', attivita: 'scheda', fonti: 'home' };
 const SP = { corsa: ['Corsa', '--mint'], palestra: ['Palestra', '--vi'], bici: ['Bici', '--or'], cammino: ['Camminata', '--cy'], altro: ['Altro', '--pk'] };
 const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem('vetro-' + k); localStorage.setItem('vetro-' + k, v); } catch (e) { return null; } };
-const ui = { modo: ls('modo') || (matchMedia('(min-width:1080px)').matches ? 'atleta' : 'standard'), tab: 'oggi', sd: null, rg: 7, ed: null, arm: false, stile: ls('stile') || 'colore', sfondo: ls('sfondo') || 'sfumato', tinta: ls('tinta') || 'petrolio', gg: 28, mu: null, run: null, day: null, mese: null, anno: null, err: null, ready: false };
+// 22/12: Aurora è il nuovo sfondo iniziale, anche per chi ne aveva già scelto uno prima
+if (ls('sfondo-v') !== '2') { ls('sfondo', 'aurora'); ls('sfondo-v', '2'); }
+const ui = { modo: ls('modo') || (matchMedia('(min-width:1080px)').matches ? 'atleta' : 'standard'), tab: 'oggi', sd: null, rg: 7, ed: null, arm: false, stile: ls('stile') || 'colore', sfondo: ls('sfondo') || 'aurora', tinta: ls('tinta') || 'petrolio', gg: 28, mu: null, run: null, day: null, mese: null, anno: null, err: null, ready: false };
 let S = null, A = null, CH = [];
 
 /* ============================================================ calcoli */
@@ -249,15 +251,22 @@ Object.assign(V, VS);
 /* ============================================================ disegno */
 /* colore del tema: nome della tavolozza oppure tonalità 0-360 scelta a mano; [nome, tonalità, intensità] */
 const TINTE = { blu: ['Blu', 272, 1], petrolio: ['Petrolio', 215, .8], verde: ['Verde', 160, .8], ambra: ['Ambra', 72, .85], terra: ['Terracotta', 40, .95], rosso: ['Rosso', 18, 1.05], viola: ['Viola', 305, 1], grafite: ['Grafite', 272, .12] };
+const SFONDI = { aurora: 'Aurora', creste: 'Creste', pista: 'Pista', livello: 'Livello', sfumato: 'Sfumato', neutro: 'Neutro', montagna: 'Foto' };
+/* i disegni dipendono solo dalle misure dello schermo: il colore lo cambiano le variabili CSS */
+let dis = '';
+function dipingi() {
+  const b = $('#bg'), W = b.offsetWidth, H = b.offsetHeight, k = Sfondi.ha(ui.sfondo) ? [ui.sfondo, W, H].join() : '';
+  if (k !== dis) dis = k, b.innerHTML = k ? Sfondi.svg(ui.sfondo, W, H) : '';
+}
 function vesti() {
-  const h = document.documentElement, t = TINTE[ui.tinta] || ['', +ui.tinta || 0, .95]; h.dataset.stile = ui.stile; h.dataset.sfondo = ui.sfondo;
+  const h = document.documentElement, t = TINTE[ui.tinta] || ['', +ui.tinta || 0, .95]; h.dataset.stile = ui.stile; h.dataset.sfondo = ui.sfondo; dipingi();
   if (ui.tinta === 'blu') h.removeAttribute('data-tinta'); else h.dataset.tinta = '1';
   h.style.setProperty('--hu', t[1]); h.style.setProperty('--ka', t[2]); if (ui.sfondo === 'neutro') h.style.removeProperty('--k'); else h.style.setProperty('--k', t[2]);
   const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = getComputedStyle(h).backgroundColor;
 }
 const tre = (act, cur, l) => `<div class="modo tre" role="group">${l.map(([k, n]) => `<button data-act="${act}" data-v="${k}" aria-pressed="${cur === k}">${n}</button>`).join('')}</div>`;
 function colori() {
-  openSheet(`<h2>Colori</h2><h3>Sfondo</h3>${tre('sfondo', ui.sfondo, [['sfumato', 'Sfumato'], ['neutro', 'Neutro'], ['montagna', 'Montagna']])}
+  openSheet(`<h2>Colori</h2><h3>Sfondo</h3><div class="sf">${Object.entries(SFONDI).map(([k, n]) => `<button data-act="sfondo" data-v="${k}" aria-pressed="${ui.sfondo === k}"><i class="an-${k}">${Sfondi.ha(k) ? Sfondi.svg(k, 393, 560) : ''}</i>${n}</button>`).join('')}</div>
     <h3>Colore</h3><div class="cp">${Object.entries(TINTE).map(([k, t]) => `<button data-act="tinta" data-v="${k}" aria-pressed="${ui.tinta === k}"><i style="--c:${t[1]};--a:${t[2]}"></i>${t[0]}</button>`).join('')}</div>
     <label class="cap" for="hue">Oppure su misura</label><input type="range" id="hue" min="0" max="359" value="${(TINTE[ui.tinta] || [0, ui.tinta])[1]}">
     <h3 style="margin-top:4px">Stile</h3>${tre('stile', ui.stile, [['vetro', 'Vetro'], ['colore', 'Colore'], ['calmo', 'Calmo']])}
@@ -351,7 +360,7 @@ document.addEventListener('click', e => {
   else if (a === 'sync') { closeSheet(); load(true); }
 });
 addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); hideTip(); } });
-addEventListener('resize', () => rail());
+addEventListener('resize', () => { rail(); dipingi(); });
 addEventListener('hashchange', () => { const t = location.hash.slice(1); if (V[t] && t !== ui.tab) go(t); });
 
 /* ============================================================ avvio */
