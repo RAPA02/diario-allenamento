@@ -1,5 +1,5 @@
 /* Diario Vetro: guscio in cache, dati sempre dalla rete. A ogni rilascio aumentare V. */
-const V = 'vetro-v1';
+const V = 'vetro-v2';
 const SHELL = ['./', 'app.js', 'standard.js', 'prova.js', 'accesso.js', 'dati.js', 'corpo.js', 'stile.css', 'vendor/supabase.js', 'manrope.woff2', 'monte-m.jpg', 'monte.jpg', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('vetro-') && n !== V).map(n => caches.delete(n)))).then(() => self.clients.claim())));
