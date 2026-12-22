@@ -103,22 +103,41 @@ const fatto = d => { const p = S.piano[d]; if (!p) return false; return p.tipo =
 const pTit = d => { const p = S.piano[d]; return !p ? '' : p.tipo === 'run' ? `${p.titolo} ${p.km ? nf(p.km, 1) + ' km' : p.min + "'"}` : p.libera && p.tipo === 'rest' ? 'Giornata libera' : p.titolo; };
 const serieTxt = s => { const u = [...new Set(s.map(x => x.rip + '×' + kgf(x.kg)))]; return u.length === 1 ? `${s.length}×${s[0].rip}${s[0].kg ? ' · ' + kgf(s[0].kg) + ' kg' : ''}` : s.map(x => `${x.rip}×${kgf(x.kg)}`).join(' · '); };
 
+/* ---- i due anelli di Oggi in Atleta e il loro dettaglio */
+const prTxt = sc => sc == null ? 'Parziale' : sc >= 60 ? 'Alta' : sc >= 42 ? 'Normale' : 'Bassa';
+const prVuota = (d, p) => d > S.oggi ? 'Si calcola la mattina stessa' : p.pr.every(x => x.v == null) ? 'Mancano i dati Garmin' : '';
+/* l'arco pieno è la quota di calorie mangiate, diviso tra i macro in base alle calorie che portano */
+function anCal(d) {
+  const f = A.food(d), g = A.tgt(d), tot = f ? Math.min(100, f.k / g.k * 100) : 0, k = f ? [f.p * 4, f.c * 4, f.g * 9] : [0, 0, 0], q = sum(k) || 1; let da = 0;
+  const archi = k.map((v, i) => { const p = v / q * tot, a = `<circle class="v" cx="50" cy="50" r="46.5" stroke-width="7" pathLength="100" style="--p:${p.toFixed(2)};--c:var(${['--or', '--ye', '--pk'][i]});stroke-dashoffset:${(-da).toFixed(2)}"/>`; da += p; return a; }).join('');
+  return card('half an', 'Calorie', '', `<div class="ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46.5" stroke-width="7"/>${archi}</svg><div><b>${N(f ? f.k : 0)}</b><em>di ${nf(g.k)}</em></div></div><div class="anl">${[['P', 'p', '--or'], ['C', 'c', '--ye'], ['G', 'g', '--pk']].map(r => `<span style="--c:var(${r[2]})">${r[0]} ${nf(f ? f[r[1]] : 0)}</span>`).join('')}</div>`, { act: 'dett', v: 'cal' });
+}
+function anPro(d) {
+  const p = A.pront(d), no = prVuota(d, p);
+  return card('half an', 'Prontezza', '', ring(no ? 0 : p.sc || 0, '--li', `<b>${no ? '–' : N(p.sc)}</b><em>su 100</em>`) + `<div class="anl"><span>${no || prTxt(p.sc)}</span></div>`, { act: 'dett', v: 'pro' });
+}
+function dettaglio(k) {
+  const d = sday(), giorno = `<p class="eye">${GG[dow(d)]} ${dd(d)} ${mm(d)}</p>`, vai = (t, n) => `<button class="btn" style="margin-top:16px" data-act="tab" data-v="${t}">${n}</button>`;
+  if (k === 'cal') { const f = A.food(d), g = A.tgt(d), r = f ? g.k - f.k : g.k, x = calPill(d);
+    return openSheet(`${giorno}<h2>Calorie</h2>${x ? `<p class="cap">${up1(x)}</p>` : ''}<div style="margin-top:10px">${calCorpo(d)}</div>${(S.piano[d] || {}).libera ? '' : `<p class="cap" style="margin-top:12px">${r > 0 ? `${d < S.oggi ? 'Sotto la meta di' : 'Mancano'} ${nf(r)} kcal${f && g.p > f.p ? ` e ${nf(g.p - f.p)} g di proteine` : ''}.` : `Meta raggiunta${r < 0 ? `, ${nf(-r)} kcal in più` : ''}.`}</p>`}${vai('cibo', 'Vai a Cibo')}`); }
+  const p = A.pront(d), no = prVuota(d, p);
+  openSheet(`${giorno}<h2>Prontezza</h2>${no ? `<p style="margin-top:10px">${no}${d > S.oggi ? ', con la notte e il recupero del giorno' : ' per questo giorno'}.</p>` : `<div class="big" style="margin-top:10px">${N(p.sc)}<small>su 100, ${prTxt(p.sc).toLowerCase()}</small></div><p class="cap" style="margin:4px 0 12px">50 è una tua giornata tipica. Le frecce confrontano con la media dei 28 giorni prima.</p><div class="rows">${p.pr.map(x => `<div class="row"><span>${x.n}<small class="pw">pesa ${Math.round(x.w * 100)}%</small></span><span>${x.v == null ? '–' : x.f(x.v)}<small>${x.dl == null ? '' : (x.dl >= 0 ? '↑ ' : '↓ ') + x.fd(x.dl)}</small></span></div>`).join('')}</div><p class="cap" style="margin-top:12px">Indice stimato da me, non un valore Garmin.</p>`}${vai('salute', 'Vai a Salute')}`);
+}
+
 /* ============================================================ sezioni */
 const V = {
   /* in cima è uguale a Oggi di Standard; sotto i dati in più, letti anch'essi sul giorno scelto */
   oggi() {
-    const t = S.oggi, d = sday(), fut = d > t, r = fut ? t : d, o = S.obiettivi, v = testaGiorno(d, 'c3'), { pr, sc } = A.pront(d), ws = lunedi(d), wd = range(ws, 7), al = d === t ? '' : ` al ${dS(r)}`;
+    const t = S.oggi, d = sday(), fut = d > t, r = fut ? t : d, o = S.obiettivi, v = testaGiorno(d, 'c3'), ws = lunedi(d), wd = range(ws, 7), al = d === t ? '' : ` al ${dS(r)}`;
     const c14 = range(dAdd(r, -13), 14), mv = (x, n) => sum(range(dAdd(x, 1 - n), n).map(q => A.min[q] || 0)) / n, a7 = c14.map(x => mv(x, 7)), a28 = c14.map(x => mv(x, 28)), rap = last(a28) ? last(a7) / last(a28) : 1;
     const g21 = range(dAdd(r, -20), 21), pg = g21.map(x => A.pesoM(x)), pv = pg.filter(x => x != null), pa = last(pg), pa0 = A.pesoM(dAdd(r, -7)), att = o.base_kg + dDiff(r, o.base_data) / 7 * o.ritmo_kg_sett;
     const km = sum(A.runs.filter(x => x.d >= ws && x.d <= wd[6]).map(x => x.km)), ses = wd.filter(x => A.gymD.includes(x)).length, gap = Math.round((o.mezza_stima_s - o.mezza_obiettivo_s) / 60);
     v.eye += ` · Settimana ${progWeek(d)}`; v.cls = 'std oga';
-    v.cards.push(
+    v.cards.push(anCal(d), anPro(d),
       card('c3', 'Peso', pa0 && pa ? sgn(pa - pa0, 2) + ' kg/sett' : '', `<div class="big">${N(pa, 1)}<small>kg</small></div><div class="cap">Media 7 giorni${al}. Attesi ${nf(att, 1)} kg per la massa.</div>${pv.length > 1 ? `<div class="fill">${line([{ v: pg, c: '--vi', fill: .3, fine: 1, lo: Math.min(...pv, att) - .3, hi: Math.max(...pv, att) + .3 }], { ref: [{ v: att }], tips: g21.map((x, i) => `<b>${dG(x)}</b>${pg[i] == null ? 'Nessun peso' : `media ${nf(pg[i], 2)} kg`}${(q => q ? '<br>bilancia ' + nf(q.kg, 1) + ' kg' : '')(S.S.peso.find(q => q.data === x))}`) })}</div>` : ''}`),
-      card('c3 mz', 'Mezza', gap > 0 ? `−${gap} min` : 'Ci sei', `<div class="big">${hms(o.mezza_stima_s).slice(0, 4)}</div><div class="cap" style="color:#fff;font-weight:600">Stima di oggi</div><div class="cap">Obiettivo sotto 2:00. Forbice ${hms(o.mezza_min_s).slice(0, 4)}–${hms(o.mezza_max_s).slice(0, 4)}</div>`, { act: 'tab', v: 'mezza' }),
-      fut || sc == null && pr.every(x => x.v == null) ? card('c6', 'Prontezza', '', `<p>${fut ? 'Si calcola la mattina stessa, con la notte e il recupero del giorno.' : 'Per questo giorno mancano i dati del Garmin.'}</p>`)
-        : card('c6 prz', 'Prontezza', sc == null ? '' : sc >= 60 ? 'Alta' : sc >= 42 ? 'Normale' : 'Bassa', `<div class="prw"><div>${ring(sc || 0, '--li', `<b>${N(sc)}</b><em>su 100</em>`)}<p class="cap" style="text-align:center">${sc == null ? 'Dati ancora parziali.' : '50 è una tua giornata tipica.'}</p></div><div class="rows">${pr.map(x => `<div class="row" ${tipA(`<b>${x.n}</b>pesa ${Math.round(x.w * 100)}% sulla prontezza, media di ${x.n28} giorni`)}><span>${x.n}</span><span>${x.v == null ? '–' : x.f(x.v)}<small>${x.dl == null ? '' : (x.dl >= 0 ? '↑ ' : '↓ ') + x.fd(x.dl)}</small></span></div>`).join('')}</div></div><div class="ft">Indice stimato da me, non un valore Garmin.</div>`),
-      card('c3', 'Volume settimana', `${ses} pesi · ${nf(km, 1)} km`, `<div class="big">${N(settOre(d), 1)}<small>ore</small></div><div class="cap">${dS(ws)} – ${dS(wd[6])} · prima ${nf(settOre(dAdd(d, -7)), 1)} ore</div><div class="fill">${bars(wd.map(x => ({ v: A.min[x] || 0, lite: x !== d, l: GG[dow(x)][0], tip: `<b>${dG(x)}</b>${A.min[x] ? A.min[x] + ' minuti' : x >= t ? 'In programma: ' + esc(pTit(x) || 'Riposo') : 'Riposo'}` })), '--mint')}</div>`),
-      card('c3', 'Carico', '14 giorni', `<div class="fill" style="margin:0">${line([{ v: a28, c: '--cy', fill: .32, lo: 0, hi: Math.max(1, ...a7, ...a28) }, { v: a7, c: '--or', lo: 0, hi: Math.max(1, ...a7, ...a28) }], { tips: c14.map((x, i) => `<b>${dG(x)}</b>7 giorni: ${nf(a7[i])} min al giorno<br>28 giorni: ${nf(a28[i])} min al giorno`) })}</div><div class="tri" style="margin-top:12px;text-align:left"><div>28 giorni<b>${nf(last(a28))} min</b></div><div>7 giorni<b>${nf(last(a7))} min</b></div><div>Crescita<b>${rap > 1.3 ? 'alta' : rap < .8 ? 'in calo' : 'regolare'}</b></div></div>`));
+      card('c4', 'Volume settimana', `${ses} pesi · ${nf(km, 1)} km`, `<div class="big">${N(settOre(d), 1)}<small>ore</small></div><div class="cap">${dS(ws)} – ${dS(wd[6])} · prima ${nf(settOre(dAdd(d, -7)), 1)} ore</div><div class="fill">${bars(wd.map(x => ({ v: A.min[x] || 0, lite: x !== d, l: GG[dow(x)][0], tip: `<b>${dG(x)}</b>${A.min[x] ? A.min[x] + ' minuti' : x >= t ? 'In programma: ' + esc(pTit(x) || 'Riposo') : 'Riposo'}` })), '--mint')}</div>`),
+      card('c4', 'Carico', '14 giorni', `<div class="fill" style="margin:0">${line([{ v: a28, c: '--cy', fill: .32, lo: 0, hi: Math.max(1, ...a7, ...a28) }, { v: a7, c: '--or', lo: 0, hi: Math.max(1, ...a7, ...a28) }], { tips: c14.map((x, i) => `<b>${dG(x)}</b>7 giorni: ${nf(a7[i])} min al giorno<br>28 giorni: ${nf(a28[i])} min al giorno`) })}</div><div class="tri" style="margin-top:12px;text-align:left"><div>28 giorni<b>${nf(last(a28))} min</b></div><div>7 giorni<b>${nf(last(a7))} min</b></div><div>Crescita<b>${rap > 1.3 ? 'alta' : rap < .8 ? 'in calo' : 'regolare'}</b></div></div>`),
+      card('c4', 'Mezza', gap > 0 ? `−${gap} min` : 'Ci sei', `<div class="big">${hms(o.mezza_stima_s).slice(0, 4)}</div><div class="cap" style="color:#fff;font-weight:600">Stima di oggi</div><div class="cap">Obiettivo sotto 2:00. Forbice ${hms(o.mezza_min_s).slice(0, 4)}–${hms(o.mezza_max_s).slice(0, 4)}</div>`, { act: 'tab', v: 'mezza' }));
     return v;
   },
   forza() {
@@ -347,7 +366,7 @@ document.addEventListener('click', e => {
   const mu = e.target.closest('[data-mu]'); if (mu) { ui.mu = ui.mu === mu.dataset.mu ? null : mu.dataset.mu; render(false); return; }
   if (e.target.id === 'scrim' || e.target.closest('.grab')) { closeSheet(); return; }
   const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act, v = b.dataset.v;
-  if (a === 'modo') cambiaModo(v); else if (ui.ready && azione(a, v) !== false) return; else if (a === 'tab') go(v); else if (a === 'altro') menu(); else if (a === 'seduta') { hideTip(); seduta(v); }
+  if (a === 'modo') cambiaModo(v); else if (ui.ready && azione(a, v) !== false) return; else if (a === 'tab') go(v); else if (a === 'altro') menu(); else if (a === 'dett') { hideTip(); dettaglio(v); } else if (a === 'seduta') { hideTip(); seduta(v); }
   else if (a === 'run') { ui.run = v; if (ui.tab !== 'corsa') go('corsa'); else render(true); }
   else if (a === 'gg') { ui.gg = +v; render(true); } else if (a === 'day') { ui.day = v; render(true); } else if (a === 'mese') { ui.mese = v; render(true); } else if (a === 'anno') { ui.anno = v; render(true); }
   else if (a === 'esci') esci();

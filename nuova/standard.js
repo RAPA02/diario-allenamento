@@ -20,18 +20,23 @@ const nFatti = d => S.schede[d].esercizi.filter(e => gymOf(d).some(x => x.eserci
 const provaBox = () => { const n = Object.keys(PV.items).length; return `<p class="cap note12">Area di prova: quello che segni qui non tocca il Diario che usi ora.${n ? ` <button class="lnk" data-act="svuota">${ui.arm ? 'Tocca ancora per confermare' : `Cancella le prove (${n})`}</button>` : ''}</p>`; };
 const freeBtn = d => `<button class="btn2" data-act="libera" data-v="${d}">${S.piano[d] && S.piano[d].libera ? 'Annulla giornata libera' : 'Segna giornata libera'}</button>`;
 
-/* Parte alta di Oggi, uguale nelle due modalità: calendario, seduta e calorie del giorno scelto.
+/* calorie e macro del giorno: scheda in Standard, pannello in Atleta */
+const calPill = d => (S.piano[d] || {}).libera ? 'fuori dalle medie' : A.run(d) ? '+150 per la corsa' : '';
+function calCorpo(d) {
+  const f = A.food(d), g = A.tgt(d);
+  return `<div class="big">${N(f ? f.k : 0)}<small>di ${nf(g.k)} kcal</small></div>${(S.piano[d] || {}).libera ? '' : [['Proteine', 'p', '--or'], ['Carboidrati', 'c', '--ye'], ['Grassi', 'g', '--pk']].map((r, i) => `<div class="mc"><p><span>${r[0]}</span><span>${nf(f ? f[r[1]] : 0)} / ${nf(g[r[1]])} g</span></p><u><s style="--w:${Math.min(100, (f ? f[r[1]] : 0) / g[r[1]] * 100)}%;--c:var(${r[2]});--i:${i}"></s></u></div>`).join('')}<div class="rowb"><span class="cap">${f ? 'Da FatSecret' : 'Nessun pasto registrato'}</span>${freeBtn(d)}</div>`;
+}
+/* Parte alta di Oggi, uguale nelle due modalità: calendario e seduta del giorno scelto.
    In Atleta la seduta si apre nel pannello, così non si cambia modalità. */
 function testaGiorno(d, c) {
-  const t = S.oggi, p = S.piano[d] || { tipo: 'rest' }, q = stato(d), o = S.obiettivi, f = A.food(d), g = A.tgt(d), run = A.runs.find(r => r.d === d), apri = ui.modo === 'atleta' ? `data-act="seduta" data-v="${d}"` : 'data-act="tab" data-v="scheda"';
+  const t = S.oggi, p = S.piano[d] || { tipo: 'rest' }, q = stato(d), o = S.obiettivi, run = A.runs.find(r => r.d === d), apri = ui.modo === 'atleta' ? `data-act="seduta" data-v="${d}"` : 'data-act="tab" data-v="scheda"';
   const tit = p.libera ? 'Giornata libera' : pTit(d) || 'Riposo', e2 = { done: 'Fatta.', part: 'In corso.', rest: 'Recupera bene.', miss: 'Non fatta.', free: 'Senza obiettivi.', plan: d === t ? 'Da fare.' : 'In programma.' }[q];
   let sed;
   if (q === 'free' || p.tipo === 'rest') sed = card(c, p.libera ? 'Si stacca' : 'Recupero', '', `<p>${p.libera ? 'Il giorno resta fuori da medie e analisi.' : 'Cammina, dormi bene e resta sulle proteine.'}</p>`);
   else if (p.tipo === 'gym') { const E = S.schede[d].esercizi, n = nFatti(d);
     sed = card(c, 'Palestra', S.schede[d].durata + ' min', `<div class="big">${n}<small>di ${E.length} esercizi</small></div>${segs(d)}<button class="btn" ${apri}>${n >= E.length ? 'Rivedi la seduta' : n ? 'Continua la seduta' : 'Apri la scheda'}</button>`); }
   else sed = card(c, 'Corsa', p.test ? 'Test' : `tetto ${o.fc_facile} bpm`, run ? `<div class="big">${N(run.km, 1)}<small>km a ${pace(run.p)}/km</small></div><div class="cap">Battito medio ${nf(run.fc)}</div>` : `<div class="big">${p.min}<small>minuti${p.lungo ? ', lungo' : p.test ? '' : ' facili'}</small></div><button class="btn" style="margin-top:14px" ${apri}>Vedi la seduta</button>`);
-  return { eye: `${GG[dow(d)]} ${dd(d)} ${mm(d)}`, h: T2(esc(tit) + '.', e2), sub: [], side: d !== t ? '<button class="chip" data-act="sd" data-v="">Torna a oggi</button>' : '', cls: 'std', cards: [weekCard(), sed,
-    card(c, 'Calorie', p.libera ? 'fuori dalle medie' : A.run(d) ? '+150 per la corsa' : '', `<div class="big">${N(f ? f.k : 0)}<small>di ${nf(g.k)} kcal</small></div>${p.libera ? '' : [['Proteine', 'p', '--or'], ['Carboidrati', 'c', '--ye'], ['Grassi', 'g', '--pk']].map((r, i) => `<div class="mc"><p><span>${r[0]}</span><span>${nf(f ? f[r[1]] : 0)} / ${nf(g[r[1]])} g</span></p><u><s style="--w:${Math.min(100, (f ? f[r[1]] : 0) / g[r[1]] * 100)}%;--c:var(${r[2]});--i:${i}"></s></u></div>`).join('')}<div class="rowb"><span class="cap">${f ? 'Da FatSecret' : 'Nessun pasto registrato'}</span>${freeBtn(d)}</div>`)] };
+  return { eye: `${GG[dow(d)]} ${dd(d)} ${mm(d)}`, h: T2(esc(tit) + '.', e2), sub: [], side: d !== t ? '<button class="chip" data-act="sd" data-v="">Torna a oggi</button>' : '', cls: 'std', cards: [weekCard(), sed] };
 }
 
 const VS = {
@@ -39,7 +44,7 @@ const VS = {
     const d = sday(), m = S.G.m[d] || {}, w = range(lunedi(d), 7), v = testaGiorno(d, 'c6');
     const pa = A.pesoM(d), pa0 = A.pesoM(dAdd(d, -7)), kr = A.runs.filter(r => r.d >= w[0] && r.d <= w[6]), gp = w.filter(x => S.piano[x] && S.piano[x].tipo === 'gym' && !S.piano[x].libera), rp = w.filter(x => S.piano[x] && S.piano[x].tipo === 'run').length, s7 = avg(range(dAdd(d, -6), 7).map(x => S.G.m[x] && S.G.m[x].sleep));
     const tile = (h, v, c) => card('half', h, '', `<div class="big">${v}</div><div class="cap">${c}</div>`, { act: 'tab', v: 'andamenti' });
-    v.cards.push(tile('Peso', `${N(pa, 1)}<small>kg</small>`, pa && pa0 ? sgn(pa - pa0, 1) + ' kg in 7 giorni' : 'Media 7 giorni'), tile('Sonno', N(m.sleep || s7, 0, 'hm'), m.sleep ? 'Media ' + hm(s7) : 'Media 7 notti'),
+    v.cards.push(card('c6', 'Calorie', calPill(d), calCorpo(d)), tile('Peso', `${N(pa, 1)}<small>kg</small>`, pa && pa0 ? sgn(pa - pa0, 1) + ' kg in 7 giorni' : 'Media 7 giorni'), tile('Sonno', N(m.sleep || s7, 0, 'hm'), m.sleep ? 'Media ' + hm(s7) : 'Media 7 notti'),
       tile('Corsa', `${N(sum(kr.map(r => r.km)), 1)}<small>km</small>`, `${kr.length} di ${rp} in settimana`), tile('Palestra', `${gp.filter(x => stato(x) === 'done').length}<small>di ${gp.length}</small>`, 'sedute in settimana'));
     return v;
   },
@@ -111,7 +116,7 @@ function azione(a, v) {
     if (!sk && E.serie.some(x => !(x.rip > 0 && x.rip < 200) || x.kg == null || x.kg < 0 || x.kg > 600)) { $('#ederr').textContent = 'Controlla i numeri: ogni serie vuole chili e ripetizioni (0 kg se a corpo libero).'; return; }
     const y = {}; if (E.rpe && !sk) y.rpe = E.rpe; if (E.nota.trim()) y.nota = E.nota.trim(); if (sk) y.saltato = true;
     closeSheet(); salva([[exId(E.d, E.e), voce(E.d, E.e, sk ? [] : E.serie.map(x => ({ rip: x.rip, kg: x.kg })), y)]], E.e.nome + (sk ? ' saltato' : ' salvato')); if (ui.modo === 'atleta') seduta(E.d); }
-  else if (a === 'libera') { const on = !S.piano[v].libera, vero = !!(L.base.OVR[v] || {}).libera; salva([['libera-' + v, on === vero ? null : { col: 'piano', data: v, libera: on }]], on ? 'Giornata libera, fuori dalle medie' : 'Giornata libera annullata'); }
+  else if (a === 'libera') { closeSheet(); const on = !S.piano[v].libera, vero = !!(L.base.OVR[v] || {}).libera; salva([['libera-' + v, on === vero ? null : { col: 'piano', data: v, libera: on }]], on ? 'Giornata libera, fuori dalle medie' : 'Giornata libera annullata'); }
   else if (a === 'svuota') { if (!ui.arm) { ui.arm = true; render(false); setTimeout(() => { ui.arm = false; if (ui.ready) render(false); }, 4000); } else { ui.arm = false; salva(Object.keys(PV.items).map(id => [id, null]), 'Prove cancellate'); } }
   else return false;
   return true;
