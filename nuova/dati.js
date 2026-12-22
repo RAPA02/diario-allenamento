@@ -65,7 +65,7 @@ function schedaV1(d) {
 }
 const sameEx = (x, e) => String(x.esercizio || '').toLowerCase() === String(e.nome).toLowerCase() && (!!x.riscaldamento) === (!!e.riscaldamento);
 function lastBefore(e, d) { const h = L.raw.palestra.filter(x => x.data < d && sameEx(x, e) && !x.prova && x.serie && x.serie.length).sort((a, b) => a.data < b.data ? -1 : 1); return h[h.length - 1] || null; }
-const setsTxt = st => (st || []).map(x => (x.rip != null ? x.rip : '?') + '×' + fmtKg1(x.kg)).join(', ');
+const setsTxt = st => (st || []).map(x => (x.rip != null ? x.rip : '?') + (OSPITE && !numv(x.kg) ? '' : '×' + fmtKg1(x.kg))).join(', ');
 /* progressione: doppia progressione, scarico ogni 6a settimana, modifiche del coach (come v1) */
 function suggestV1(e, d) {
   let n = e.serie; const del = isDeload(d); if (del && !e.riscaldamento) n = Math.max(1, Math.round(e.serie * 0.6));

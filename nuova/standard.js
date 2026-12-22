@@ -78,7 +78,7 @@ function exCard(e, i, d) {
   const x = gymOf(d).find(q => q.esercizio === e.nome), s = suggestV1(e._v1, d), l = lastBefore(e._v1, d), v = d + '|' + i;
   const b = x ? `<button class="btn2" data-act="ex" data-v="${v}">Modifica</button><button class="btn2" data-act="exno" data-v="${v}">${ui.arm === v ? 'Conferma' : 'Annulla'}</button>` : `<button class="btn2 si" data-act="exok" data-v="${v}">Fatto così</button><button class="btn2" data-act="ex" data-v="${v}">Cambia serie</button>`;
   return card('c6 exc' + (x && !x.saltato ? ' ok' : ''), '', '', `<div class="exh"><i class="num">${x ? (x.saltato ? '–' : '✓') : i + 1}</i><div><b>${esc(e.nome)}</b><small>${x ? (x.saltato ? 'Saltato' : 'Fatto' + (x.rpe ? ', RPE ' + x.rpe : '')) : l ? 'Scorsa: ' + esc(serieTxt(l.serie)) : 'Prima volta'}</small></div></div>
-    <div class="ext">${x ? (x.saltato ? '' : esc(serieTxt(x.serie))) : `${s.n} × ${s.rip}<span>${kgTxt(s.kg)}${s.up ? ' ↑' : ''}</span>`}</div>${x && x.nota ? `<p class="cap">${esc(x.nota)}</p>` : !x && e.riscaldamento ? `<p class="cap">Prima, riscaldamento ${esc(e.riscaldamento)}</p>` : ''}<div class="rowb">${b}</div>`);
+    <div class="ext">${x ? (x.saltato ? '' : esc(serieTxt(x.serie))) : `${s.n} × ${s.rip}<span>${kgTxt(s.kg)}${s.up ? ' ↑' : ''}</span>`}</div>${x && x.nota ? `<p class="cap">${esc(x.nota)}</p>` : !x && e.riscaldamento ? `<p class="cap">Prima, riscaldamento ${esc(e.riscaldamento)}</p>` : ''}${OSPITE && !x && e.nota ? `<p class="cap">${esc(e.nota.replace(/^· /, ''))}</p>` : ''}<div class="rowb">${b}</div>`);
 }
 
 /* ---------- inserimento ---------- */

@@ -32,7 +32,7 @@ const EXM = [
   [/leg curl/i, { femorali: 1 }], [/stacco/i, { femorali: 1, glutei: .5, lombari: .5 }], [/squat|leg press|affond/i, { quadricipiti: 1, glutei: .5 }], [/calf/i, { polpacci: 1 }],
   [/reverse fly/i, { deltoidi: 1, trapezi: .5 }], [/pectoral|croci/i, { petto: 1 }], [/shoulder|military/i, { deltoidi: 1, tricipiti: .5 }], [/flession|panca (manubri|inclinata multi)|chest/i, { petto: 1, tricipiti: .5, deltoidi: .5 }],
   [/alzate/i, { deltoidi: 1 }], [/tirate al mento/i, { deltoidi: 1, trapezi: .5 }], [/curl/i, { bicipiti: 1, avambracci: .5 }], [/french|pushdown/i, { tricipiti: 1 }],
-  [/trazioni|lat machine/i, { dorsali: 1, bicipiti: .5 }], [/row|rematore/i, { dorsali: 1, trapezi: .5, bicipiti: .5 }], [/plank|crunch|addom/i, { addome: 1 }]
+  [/^dip\b/i, { petto: 1, tricipiti: .5, deltoidi: .5 }], [/trazioni|lat machine/i, { dorsali: 1, bicipiti: .5 }], [/row|rematore/i, { dorsali: 1, trapezi: .5, bicipiti: .5 }], [/plank|crunch|addom/i, { addome: 1 }]
 ];
 const muscOf = n => { const m = EXM.find(e => e[0].test(n)); return m ? m[1] : {}; };
 function bodySvg(side, val, max) {
