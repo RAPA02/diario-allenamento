@@ -88,11 +88,39 @@ function programmaS() {
   const o = S.obiettivi, P = Programmi.PROG[L.PROGR] || { nome: 'Il tuo programma' };
   openSheet(`<h2>${P.nome}</h2>${sett7(SETT)}<div class="rows" style="margin-top:14px"><div class="row"><span>Settimana</span><span>${progWeek(S.oggi) > 0 ? progWeek(S.oggi) : 'inizia ' + dS(PROF.inizio)}</span></div><div class="row"><span>Obiettivo</span><span>${{ massa: 'Massa', definizione: 'Definizione', mantenimento: 'Mantenimento' }[PROF.obiettivo]}</span></div><div class="row"><span>Calorie</span><span>${nf(o.kcal)}</span></div></div><p class="cap" style="margin:14px 0">Rifacendo le domande cambiano calorie, schede e settimana. Gli allenamenti già segnati restano.</p><button class="btn2" style="width:100%" data-act="rifai">Rifai le domande</button>`);
 }
+/* Collegamenti: Salute (e RENPHO) con Health Auto Export, FatSecret con il suo login.
+   La chiave resta sul telefono finché servono i due link; sul server c'è solo la sua impronta. */
+const SALUTE_URL = 'https://gzzkvdmijxizoohasquo.supabase.co/functions/v1/vu-salute';
+const col = { s: null, err: '', w: '' };
+const quando = v => { if (!v) return ''; const q = new Date(v), g = `${q.getFullYear()}-${p2(q.getMonth() + 1)}-${p2(q.getDate())}`; return `${g === S.oggi ? 'oggi' : g === dAdd(S.oggi, -1) ? 'ieri' : 'il ' + dS(g)} alle ${p2(q.getHours())}:${p2(q.getMinutes())}`; };
+const avvisoColleg = () => X.st.salute && X.st.fs ? '' : card('c12', 'Da collegare', '', `<p>${!X.st.salute && !X.st.fs ? 'Mancano Salute e FatSecret' : X.st.fs ? 'Manca Salute' : 'Manca FatSecret'}: senza, ${X.st.fs ? 'peso, sonno e corse' : X.st.salute ? 'le calorie' : 'i numeri'} restano vuoti.</p><button class="btn2" style="margin-top:12px;width:100%" data-act="colleg">Collega ora</button>`);
+const haeLink = (k, w) => 'com.HealthExport://automation?' + Object.entries({ url: SALUTE_URL, headers: 'x-api-key,' + k, name: w ? 'Vetro allenamenti' : 'Vetro salute', format: 'json', datatype: w ? 'workouts' : 'healthmetrics', aggregatedata: 'true', period: 'none', interval: 'days', syncinterval: 'hours', syncquantity: '1', enabled: 'true' }).map(([a, b]) => a + '=' + encodeURIComponent(b).replace('%2C', ',')).join('&');
+async function chiama(passo) { const { data, error } = await sb.functions.invoke('vu-collega', { body: { passo } }); if (error) throw error; return data; }
+function collegS(nuovo) {
+  const s = col.s, k = ls('chiave'), st = X.st, stato = (t, ok) => `<span class="pill" style="${ok ? 'background:#fff;color:var(--inv,#003543)' : ''}">${t}</span>`, dis = col.w ? 'disabled' : '';
+  const h = `<h2>Collegamenti</h2>${col.err ? `<p class="err" role="alert">${col.err}</p>` : ''}
+    <div class="cl"><div class="ch"><b>Salute e bilancia</b>${stato(st.salute ? 'Attivo' : 'Da fare', st.salute)}</div><p class="cap">${st.salute ? `Ultimi dati ${quando(st.salute)}.${st.peso ? ` Ultimo peso ${quando(st.peso)}.` : ' Il peso non è ancora arrivato.'}` : 'Peso, sonno, battito, passi e allenamenti passano dall\'app Health Auto Export.'}</p>
+    ${k ? `<a class="btn" href="${haeLink(k)}">1. Aggiungi Salute</a><a class="btn" href="${haeLink(k, 1)}">2. Aggiungi allenamenti</a><p class="cap">Ogni tasto apre Health Auto Export con tutto compilato: controlla e salva. Se non si apre, installa prima l'app.</p>` : `<button class="${st.salute ? 'btn2' : 'btn'}" data-act="chiave" ${dis || (s ? '' : 'disabled')}>${col.w === 'chiave' ? 'Preparo i tasti…' : s && s.chiave ? 'Rifai il collegamento' : 'Prepara il collegamento'}</button>${s && s.chiave ? '<p class="cap">Se lo rifai, le automazioni già create smettono di funzionare: cancellale e aggiungi quelle nuove.</p>' : ''}`}</div>
+    <div class="cl"><div class="ch"><b>FatSecret</b>${stato(s && s.fs_errore ? 'Errore' : s && s.fs ? 'Attivo' : s ? 'Da fare' : '…', s && s.fs && !s.fs_errore)}</div><p class="cap">${s && s.fs ? (s.fs_errore ? 'L\'ultima lettura non è riuscita. Se continua, ricollega il diario.' : `Letto ${quando(s.fs_ultimo)}, si aggiorna ogni mezz'ora.`) : 'Apre il sito di FatSecret: entri con il tuo account e autorizzi la lettura del diario.'}</p>
+    <button class="${s && s.fs && !s.fs_errore ? 'btn2' : 'btn'}" data-act="fscol" ${dis || (s ? '' : 'disabled')}>${col.w === 'fs' ? 'Apro FatSecret…' : s && s.fs ? 'Ricollega FatSecret' : 'Collega FatSecret'}</button></div>`;
+  if (!nuovo && document.querySelector('#sheet .cl')) { if (document.body.classList.contains('open')) $('#sheet').innerHTML = '<div class="grab"></div>' + h; } else openSheet(h);
+}
+async function collega(cosa) {
+  col.err = ''; col.w = cosa; if (cosa) collegS();
+  try {
+    if (cosa === 'chiave') ls('chiave', (await chiama('chiave')).chiave);
+    else if (cosa === 'fs') { location.href = (await chiama('fs-avvia')).url; }
+    col.s = await chiama('stato');
+  } catch (e) { console.error(e); col.err = navigator.onLine ? 'Non è andata. Riprova tra poco.' : 'Sei offline. Riprova con la rete.'; }
+  col.w = ''; collegS();
+}
+/* al ritorno da FatSecret o Health Auto Export il pannello aperto si aggiorna */
+document.addEventListener('visibilitychange', () => { if (!document.hidden && OSPITE && document.body.classList.contains('open') && document.querySelector('#sheet .cl') && !col.w) load(false).then(() => collega('')); });
 function ospiteAzione(a, v, b) {
   if (a === 'ob') { const k = b.dataset.k, x = JSON.parse(v), y = window.scrollY; ob.err = ''; if (b.dataset.m) ob.r[k] = ob.r[k].includes(x) ? ob.r[k].filter(q => q !== x) : ob.r[k].concat(x); else ob.r[k] = x; obSalva(); obRender(); window.scrollTo(0, y); }
   else if (a === 'ob+') { const e = PASSI[ob.i].ok ? PASSI[ob.i].ok() : ''; if (e) { ob.err = e; obRender(); return true; } ob.err = ''; if (ob.i === PASSI.length - 1) { obFine(); return true; } ob.i++; obSalva(); obRender(); window.scrollTo(0, 0); }
   else if (a === 'ob-') { ob.err = ''; if (!ob.i) { ob.on = false; ob.r = null; try { localStorage.removeItem('vetro-bozza'); } catch (e) { } document.body.classList.remove('onb'); render(false); } else { ob.i--; obSalva(); obRender(); } window.scrollTo(0, 0); }
-  else if (a === 'sposta') spostaS(v); else if (a === 'riposo') riposoS(v); else if (a === 'kcal') kcalS(); else if (a === 'idea') ideaS(); else if (a === 'progr') programmaS();
+  else if (a === 'sposta') spostaS(v); else if (a === 'riposo') riposoS(v); else if (a === 'kcal') kcalS(); else if (a === 'idea') ideaS(); else if (a === 'progr') programmaS(); else if (a === 'colleg') { col.err = ''; collegS(true); collega(''); } else if (a === 'chiave') collega('chiave'); else if (a === 'fscol') collega('fs');
   else if (a === 'scambia') { const [x, y] = v.split('|'), dx = docDi(x), dy = docDi(y); closeSheet(); salva([['piano/' + x, conDoc(x, dy)], ['piano/' + y, conDoc(y, dx)]], `${GG[dow(x)]} e ${GG[dow(y)].toLowerCase()} scambiati`); }
   else if (a === 'riposa') { closeSheet(); salva([['piano/' + v, conDoc(v, { tipo: 'rest', k: '', titolo: 'Riposo', scelto: docDi(v) })]], 'Riposo, il programma non cambia'); }
   else if (a === 'rimetti') { closeSheet(); salva([['piano/' + v, conDoc(v, L.OVR[v].scelto)]], 'Seduta rimessa'); }

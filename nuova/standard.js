@@ -46,6 +46,7 @@ const VS = {
     const tile = (h, v, c) => card('half', h, '', `<div class="big">${v}</div><div class="cap">${c}</div>`, { act: 'tab', v: 'andamenti' });
     v.cards.push(card('c6', 'Calorie', calPill(d), calCorpo(d) + (OSPITE && PROF.risposte.idea ? '<button class="btn2" style="margin-top:12px" data-act="idea">Idea di giornata</button>' : '')), tile('Peso', `${N(pa, 1)}<small>kg</small>`, pa && pa0 ? sgn(pa - pa0, 1) + ' kg in 7 giorni' : 'Media 7 giorni'), tile('Sonno', N(m.sleep || s7, 0, 'hm'), m.sleep ? 'Media ' + hm(s7) : 'Media 7 notti'),
       OSPITE && !rp && !kr.length ? tile('Passi', N(m.steps), 'nel giorno') : tile('Corsa', `${N(sum(kr.map(r => r.km)), 1)}<small>km</small>`, `${kr.length} di ${rp} in settimana`), tile('Palestra', `${gp.filter(x => stato(x) === 'done').length}<small>di ${gp.length}</small>`, 'sedute in settimana'));
+    if (OSPITE) v.cards.splice(1, 0, avvisoColleg());
     return v;
   },
   scheda() {

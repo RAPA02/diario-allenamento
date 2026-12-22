@@ -29,7 +29,7 @@ function chiEntra(s) {
   const u = s.user.id, p = ls('chi'); if (p && p !== u) { CHIAVI.forEach(k => { try { localStorage.removeItem('vetro-' + k); } catch (e) { } }); ls('chi', u); location.reload(); return false; }
   ls('chi', u); return true;
 }
-const CHIAVI = ['dati', 'priv', 'invio', 'prova', 'coda', 'ruolo', 'bozza', 'chi'];
+const CHIAVI = ['dati', 'priv', 'invio', 'prova', 'coda', 'ruolo', 'bozza', 'chi', 'chiave'];
 async function entra() {
   sb.auth.onAuthStateChange((ev, s) => setTimeout(() => {
     if (ev === 'SIGNED_IN' && s && !acceso) { if (!chiEntra(s)) return; acceso = true; mostraLogin(false); load(false); } else if (ev === 'SIGNED_OUT') { acceso = false; mostraLogin(true); }
