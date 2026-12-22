@@ -18,6 +18,7 @@ const I = {
   piano: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4M8 14h2M14 14h2"/>', mezza: '<path d="M6 21V4M6 5h11l-2.500 3.500L17 12H6"/>', anno: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 5H5c0 3 1 4.500 3 5M16 5h3c0 3-1 4.500-3 5M12 13v4M8.500 20h7M10 17h4"/>',
   fonti: '<rect x="7" y="7" width="10" height="10" rx="3"/><path d="m9 7 .6-3.500h4.800L15 7M9 17l.6 3.500h4.800L15 17M12 10v2.200l1.500 1"/>', altro: '<circle cx="6" cy="12" r="1.300"/><circle cx="12" cy="12" r="1.300"/><circle cx="18" cy="12" r="1.300"/>',
   andamenti: '<path d="M5 20v-6M12 20V9M19 20V4"/>',
+  colori: '<path d="M12 4a8 8 0 1 0 0 16c1.500 0 2-.9 1.600-2-.5-1.400.3-2.500 1.900-2.500H17a3 3 0 0 0 3-3C20 7.500 16.500 4 12 4z"/><circle cx="8.300" cy="11" r=".8"/><circle cx="12" cy="8.300" r=".8"/><circle cx="15.700" cy="10.500" r=".8"/>',
   bici: '<circle cx="6" cy="16" r="3.500"/><circle cx="18" cy="16" r="3.500"/><path d="m6 16 4-7h5l3 7M10 9l3 7H6M14 6h2"/>'
 };
 const ico = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
@@ -27,7 +28,7 @@ const nav = () => ui.modo === 'atleta' ? NAV : NAVS, modoDi = t => NAVS.some(n =
 const PONTE = { home: 'oggi', scheda: 'forza', andamenti: 'salute', oggi: 'home', forza: 'scheda', piano: 'scheda', attivita: 'scheda', fonti: 'home' };
 const SP = { corsa: ['Corsa', '--mint'], palestra: ['Palestra', '--vi'], bici: ['Bici', '--or'], cammino: ['Camminata', '--cy'], altro: ['Altro', '--pk'] };
 const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem('vetro-' + k); localStorage.setItem('vetro-' + k, v); } catch (e) { return null; } };
-const ui = { modo: ls('modo') || (matchMedia('(min-width:1080px)').matches ? 'atleta' : 'standard'), tab: 'oggi', sd: null, rg: 7, ed: null, arm: false, stile: ls('stile') || 'colore', gg: 28, mu: null, run: null, day: null, mese: null, anno: null, err: null, ready: false };
+const ui = { modo: ls('modo') || (matchMedia('(min-width:1080px)').matches ? 'atleta' : 'standard'), tab: 'oggi', sd: null, rg: 7, ed: null, arm: false, stile: ls('stile') || 'colore', sfondo: ls('sfondo') || 'montagna', tinta: ls('tinta') || 'blu', gg: 28, mu: null, run: null, day: null, mese: null, anno: null, err: null, ready: false };
 let S = null, A = null, CH = [];
 
 /* ============================================================ calcoli */
@@ -245,13 +246,31 @@ const V = {
 Object.assign(V, VS);
 
 /* ============================================================ disegno */
+/* colore del tema: nome della tavolozza oppure tonalità 0-360 scelta a mano; [nome, tonalità, intensità] */
+const TINTE = { blu: ['Blu', 272, 1], petrolio: ['Petrolio', 215, .8], verde: ['Verde', 160, .8], ambra: ['Ambra', 72, .85], terra: ['Terracotta', 40, .95], rosso: ['Rosso', 18, 1.05], viola: ['Viola', 305, 1], grafite: ['Grafite', 272, .12] };
+function vesti() {
+  const h = document.documentElement, t = TINTE[ui.tinta] || ['', +ui.tinta || 0, .95]; h.dataset.stile = ui.stile; h.dataset.sfondo = ui.sfondo;
+  if (ui.tinta === 'blu') h.removeAttribute('data-tinta'); else h.dataset.tinta = '1';
+  h.style.setProperty('--hu', t[1]); h.style.setProperty('--ka', t[2]); if (ui.sfondo === 'neutro') h.style.removeProperty('--k'); else h.style.setProperty('--k', t[2]);
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = getComputedStyle(h).backgroundColor;
+}
+const tre = (act, cur, l) => `<div class="modo tre" role="group">${l.map(([k, n]) => `<button data-act="${act}" data-v="${k}" aria-pressed="${cur === k}">${n}</button>`).join('')}</div>`;
+function colori() {
+  openSheet(`<h2>Colori</h2><h3>Sfondo</h3>${tre('sfondo', ui.sfondo, [['sfumato', 'Sfumato'], ['neutro', 'Neutro'], ['montagna', 'Montagna']])}
+    <h3>Colore</h3><div class="cp">${Object.entries(TINTE).map(([k, t]) => `<button data-act="tinta" data-v="${k}" aria-pressed="${ui.tinta === k}"><i style="--c:${t[1]};--a:${t[2]}"></i>${t[0]}</button>`).join('')}</div>
+    <label class="cap" for="hue">Oppure su misura</label><input type="range" id="hue" min="0" max="359" value="${(TINTE[ui.tinta] || [0, ui.tinta])[1]}">
+    <h3 style="margin-top:4px">Stile</h3>${tre('stile', ui.stile, [['vetro', 'Vetro'], ['colore', 'Colore'], ['calmo', 'Calmo']])}
+    <p class="cap" style="margin-top:14px">Vetro usa solo il colore scelto. Colore tiene un colore diverso per ogni dato. Calmo li smorza.</p>`);
+}
+function segna(a, v) { document.querySelectorAll(`#sheet [data-act=${a}]`).forEach(q => q.setAttribute('aria-pressed', q.dataset.v === v)); }
+document.addEventListener('input', e => { if (e.target.id !== 'hue') return; ui.tinta = e.target.value; ls('tinta', ui.tinta); segna('tinta', ''); vesti(); });
 let animT = 0;
 const modoSeg = c => `<div class="modo ${c}" role="group" aria-label="Modalità">${['standard', 'atleta'].map(m => `<button data-act="modo" data-v="${m}" aria-pressed="${ui.modo === m}">${up1(m)}</button>`).join('')}</div>`;
 function render(anim) {
   const app = $('#app'); CH = []; hideTip();
-  document.documentElement.dataset.stile = ui.stile;
+  vesti();
   document.documentElement.dataset.modo = ui.modo;
-  const styles = `<div class="ctl">${modoSeg(ui.tab === 'oggi' || ui.tab === 'home' ? '' : 'nh')}<div id="styles">${['vetro', 'colore', 'calmo'].map(s => `<button class="chip" data-act="stile" data-v="${s}" aria-pressed="${ui.stile === s}">${up1(s)}</button>`).join('')}</div></div>`;
+  const styles = `<div class="ctl">${modoSeg(ui.tab === 'oggi' || ui.tab === 'home' ? '' : 'nh')}<div id="styles">${['vetro', 'colore', 'calmo'].map(s => `<button class="chip" data-act="stile" data-v="${s}" aria-pressed="${ui.stile === s}">${up1(s)}</button>`).join('')}<button class="chip pal" data-act="colori" aria-label="Colori e sfondo">${ico('colori')}</button></div></div>`;
   if (!ui.ready) {
     app.innerHTML = `<header class="hd">${styles}<p class="eye">Diario</p><h1>${ui.err ? T2('Dati', 'non raggiunti.') : T2('Un attimo.', 'Leggo i tuoi dati.')}</h1></header>` + (ui.err ? `<div class="grid">${card('c5', 'Collegamento', '', `<p style="margin-bottom:16px">${esc(ui.err)}</p><button class="btn" data-act="sync">Riprova</button>`)}</div>` : `<div class="grid">${['c3 tall', 'c3', 'c3', 'c3', 'c3', 'c3', 'c3'].map(c => `<div class="card ${c} sk"></div>`).join('')}</div>`);
     rail(); return;
@@ -286,7 +305,7 @@ function cambiaModo(m) { if (m === ui.modo) { closeSheet(); return; } ls('modo',
 function openSheet(h) { const s = $('#sheet'); s.innerHTML = '<div class="grab"></div>' + h; s.scrollTop = 0; document.body.classList.add('open'); s.focus({ preventScroll: true }); }
 function closeSheet() { document.body.classList.remove('open'); }
 function menu() {
-  openSheet(`<h2>Modalità</h2>${modoSeg('')}<p class="cap" style="margin:8px 0 16px">Standard per la giornata e la scheda. Atleta con tutti i dati e le analisi.</p>${ui.modo === 'atleta' ? '<h2 style="font-size:19px">Sezioni</h2>' : ''}<div class="mn">${nav().filter(n => !n[2]).map(n => `<button data-act="tab" data-v="${n[0]}" ${n[0] === ui.tab ? 'aria-current="page"' : ''}>${ico(n[0])}${n[1]}</button>`).join('')}<button data-act="sync"><svg class="i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.300 6M20 5v6h-6"/></svg>Aggiorna dati</button></div><h2 style="font-size:19px">Aspetto</h2><div class="side" style="margin:8px 0 14px">${['vetro', 'colore', 'calmo'].map(s => `<button class="chip" data-act="stile" data-v="${s}" aria-pressed="${ui.stile === s}">${up1(s)}</button>`).join('')}</div><p class="cap">Foto: Eduardo Battaglia, CC BY-SA 2.0, colori modificati.</p>`);
+  openSheet(`<h2>Modalità</h2>${modoSeg('')}<p class="cap" style="margin:8px 0 16px">Standard per la giornata e la scheda. Atleta con tutti i dati e le analisi.</p>${ui.modo === 'atleta' ? '<h2 style="font-size:19px">Sezioni</h2>' : ''}<div class="mn">${nav().filter(n => !n[2]).map(n => `<button data-act="tab" data-v="${n[0]}" ${n[0] === ui.tab ? 'aria-current="page"' : ''}>${ico(n[0])}${n[1]}</button>`).join('')}<button data-act="sync"><svg class="i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.300 6M20 5v6h-6"/></svg>Aggiorna dati</button><button data-act="colori">${ico('colori')}Colori</button></div><p class="cap">Foto: Eduardo Battaglia, CC BY-SA 2.0, colori modificati.</p>`);
 }
 function seduta(d) {
   const p = S.piano[d], g = S.S.palestra.filter(x => x.data === d), r = A.runs.filter(x => x.d === d), w = A.acts.filter(x => x.d === d && x.t === 'palestra')[0]; let h = `<p class="eye">${GG[dow(d)]} ${dd(d)} ${mm(d)}</p><h2>${esc(p ? pTit(d) : 'Fuori dal piano')}</h2>`;
@@ -323,7 +342,8 @@ document.addEventListener('click', e => {
   if (a === 'modo') cambiaModo(v); else if (ui.ready && azione(a, v) !== false) return; else if (a === 'tab') go(v); else if (a === 'altro') menu(); else if (a === 'seduta') { hideTip(); seduta(v); }
   else if (a === 'run') { ui.run = v; if (ui.tab !== 'corsa') go('corsa'); else render(true); }
   else if (a === 'gg') { ui.gg = +v; render(true); } else if (a === 'day') { ui.day = v; render(true); } else if (a === 'mese') { ui.mese = v; render(true); } else if (a === 'anno') { ui.anno = v; render(true); }
-  else if (a === 'stile') { ui.stile = v; ls('stile', v); render(false); document.querySelectorAll('#sheet [data-act=stile]').forEach(q => q.setAttribute('aria-pressed', q.dataset.v === v)); }
+  else if (a === 'colori') { hideTip(); colori(); }
+  else if (a === 'stile' || a === 'sfondo' || a === 'tinta') { ui[a] = v; ls(a, v); segna(a, v); render(false); }
   else if (a === 'sync') { closeSheet(); load(true); }
 });
 addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); hideTip(); } });
