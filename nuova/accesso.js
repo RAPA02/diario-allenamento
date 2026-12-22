@@ -4,7 +4,9 @@ let acceso = false;
 async function loadPayload() {
   if (nCoda()) await invia(); const inizio = Date.now();
   if (!ls('ruolo')) { const r = await sb.rpc('vu_attivo'); if (r.error) throw r.error; ls('ruolo', r.data ? 'ospite' : 'proprietario'); OSPITE = !!r.data; }
-  const { data, error } = await sb.rpc(OSPITE ? 'vu_sync' : 'vetro_sync'); if (error) throw error;
+  const { data, error } = await sb.rpc(OSPITE ? 'vu_sync' : 'vetro_sync');
+  /* accesso negato: il ruolo salvato può essere vecchio, al prossimo tentativo si richiede */
+  if (error) { if (error.code === '42501') try { localStorage.removeItem('vetro-ruolo'); } catch (e) { } throw error; }
   L.gAt = Date.now(); adotta(data, inizio);
   if (!OSPITE && !X.priv.attivita.length) await loadPriv();
 }
