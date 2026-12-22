@@ -17,7 +17,7 @@ function weekCard() {
 }
 const segs = d => `<div class="segs">${S.schede[d].esercizi.map(e => { const x = gymOf(d).find(q => q.esercizio === e.nome); return `<i class="${x ? (x.saltato ? 's' : 'f') : ''}"></i>`; }).join('')}</div>`;
 const nFatti = d => S.schede[d].esercizi.filter(e => gymOf(d).some(x => x.esercizio === e.nome)).length;
-const provaBox = () => { const n = Object.keys(PV.items).length; return `<p class="cap note12">Area di prova: quello che segni qui non tocca il Diario che usi ora.${n ? ` <button class="lnk" data-act="svuota">${ui.arm ? 'Tocca ancora per confermare' : `Cancella le prove (${n})`}</button>` : ''}</p>`; };
+const inviaBox = () => { const n = nCoda(); return n ? `<p class="cap note12">${n === 1 ? 'Una modifica è salvata' : n + ' modifiche sono salvate'} sul telefono e ${n === 1 ? 'parte' : 'partono'} appena torna la rete.</p>` : ''; };
 const freeBtn = d => `<button class="btn2" data-act="libera" data-v="${d}">${S.piano[d] && S.piano[d].libera ? 'Annulla giornata libera' : 'Segna giornata libera'}</button>`;
 
 /* calorie e macro del giorno: scheda in Standard, pannello in Atleta */
@@ -57,7 +57,7 @@ const VS = {
     const E = S.schede[d].esercizi, n = nFatti(d);
     return { ...base, h: T2(esc(p.titolo) + '.', n >= E.length ? 'Completata.' : `${n} di ${E.length}.`), sub: [`${S.schede[d].durata} minuti`, `Settimana ${progWeek(d)}`, isDeload(d) && 'Scarico'],
       cards: [weekCard()].concat(p.nota || p.modifiche ? card('c12', 'Nota del coach', '', `<p>${esc([p.nota, p.modifiche].filter(Boolean).join(' '))}</p>`) : [], E.map((e, i) => exCard(e, i, d)),
-        card('c12', '', '', (n < E.length ? '<button class="btn" data-act="tutta">Segna tutto come previsto</button>' : '<p>Seduta completata. Puoi ancora modificare ogni esercizio.</p>') + provaBox())) };
+        card('c12', '', '', (n < E.length ? '<button class="btn" data-act="tutta">Segna tutto come previsto</button>' : '<p>Seduta completata. Puoi ancora modificare ogni esercizio.</p>') + inviaBox())) };
   },
   andamenti() {
     const t = S.oggi, n = ui.rg, D = range(dAdd(t, 1 - n), n), m = S.G.m, o = S.obiettivi, lib = d => (S.piano[d] || {}).libera, lb = (d, i) => n === 7 ? GG[dow(d)].slice(0, 3) : i % 7 === 1 ? dd(d) : '';
@@ -75,7 +75,7 @@ const VS = {
 };
 function exCard(e, i, d) {
   const x = gymOf(d).find(q => q.esercizio === e.nome), s = suggestV1(e._v1, d), l = lastBefore(e._v1, d), v = d + '|' + i;
-  const b = x ? `<button class="btn2" data-act="ex" data-v="${v}">Modifica</button>${x._t ? `<button class="btn2" data-act="exno" data-v="${v}">Annulla</button>` : ''}` : `<button class="btn2 si" data-act="exok" data-v="${v}">Fatto così</button><button class="btn2" data-act="ex" data-v="${v}">Cambia serie</button>`;
+  const b = x ? `<button class="btn2" data-act="ex" data-v="${v}">Modifica</button><button class="btn2" data-act="exno" data-v="${v}">${ui.arm === v ? 'Conferma' : 'Annulla'}</button>` : `<button class="btn2 si" data-act="exok" data-v="${v}">Fatto così</button><button class="btn2" data-act="ex" data-v="${v}">Cambia serie</button>`;
   return card('c6 exc' + (x && !x.saltato ? ' ok' : ''), '', '', `<div class="exh"><i class="num">${x ? (x.saltato ? '–' : '✓') : i + 1}</i><div><b>${esc(e.nome)}</b><small>${x ? (x.saltato ? 'Saltato' : 'Fatto' + (x.rpe ? ', RPE ' + x.rpe : '')) : l ? 'Scorsa: ' + esc(serieTxt(l.serie)) : 'Prima volta'}</small></div></div>
     <div class="ext">${x ? (x.saltato ? '' : esc(serieTxt(x.serie))) : `${s.n} × ${s.rip}<span>${kgTxt(s.kg)}${s.up ? ' ↑' : ''}</span>`}</div>${x && x.nota ? `<p class="cap">${esc(x.nota)}</p>` : !x && e.riscaldamento ? `<p class="cap">Prima, riscaldamento ${esc(e.riscaldamento)}</p>` : ''}<div class="rowb">${b}</div>`);
 }
@@ -84,7 +84,7 @@ function exCard(e, i, d) {
 function edApri(v) {
   const [d, i] = v.split('|'), e = S.schede[d].esercizi[i], s = suggestV1(e._v1, d), x = gymOf(d).find(q => q.esercizio === e.nome), l = lastBefore(e._v1, d);
   const plan = Array.from({ length: s.n }, () => ({ kg: s.kg, rip: s.rip }));
-  ui.ed = { d, i: +i, e, why: s.why, l, serie: x && !x.saltato ? x.serie.map(q => ({ ...q, ok: true })) : plan.map(q => ({ ...q, ok: false })), rpe: x && x.rpe || null, nota: x && x.nota || '' }; edDraw(true);
+  ui.ed = { d, i: +i, e, gia: !!x, why: s.why, l, serie: x && !x.saltato ? x.serie.map(q => ({ ...q, ok: true })) : plan.map(q => ({ ...q, ok: false })), rpe: x && x.rpe || null, nota: x && x.nota || '' }; edDraw(true);
 }
 function edDraw(apri) {
   const E = ui.ed, inp = v => v == null ? '' : String(v).replace('.', ',');
@@ -93,20 +93,24 @@ function edDraw(apri) {
     <div class="rowb"><button class="btn2" data-act="ed+">+ Serie</button><button class="btn2" data-act="ed-" ${E.serie.length < 2 ? 'disabled' : ''}>− Serie</button></div>
     <p class="cap" style="margin:14px 0 6px">Fatica dell'ultima serie (RPE)</p><div class="rpe">${[6, 7, 8, 9, 10].map(k => `<button class="btn2" data-act="edr" data-v="${k}" aria-pressed="${E.rpe === k}">${k}</button>`).join('')}</div>
     <label class="cap" for="ednota" style="display:block;margin:14px 0 6px">Nota</label><textarea id="ednota" data-in="nota" rows="2" placeholder="Es. spalla ok, ultima serie lenta">${esc(E.nota)}</textarea>
-    <p class="err" id="ederr" role="alert"></p><div class="rowb"><button class="btn2" data-act="edskip">Saltato</button><button class="btn" data-act="edok">Salva</button></div>`;
+    <p class="err" id="ederr" role="alert"></p><div class="rowb">${E.gia ? `<button class="btn2" data-act="edno">${E.arm ? 'Conferma' : 'Togli'}</button>` : ''}<button class="btn2" data-act="edskip">Saltato</button><button class="btn" data-act="edok">Salva</button></div>`;
   if (apri) openSheet(h); else { const s = $('#sheet'), y = s.scrollTop; s.innerHTML = '<div class="grab"></div>' + h; s.scrollTop = y; }
 }
-function rifai(anim) { applyProva(); S = build(); calc(); render(!!anim); }
-function voce(d, e, serie, x) { return { col: 'palestra', data: d, gruppo: e.gruppo, esercizio: e.nome, serie, ...x, base: realKey(realEx(d, e.nome)), creato: new Date().toISOString() }; }
-const exId = (d, e) => d + '-' + kslug(e.nome);
-async function salva(l, msg) { const pr = l.map(([id, v]) => saveProva(id, v)); rifai(); const ok = (await Promise.all(pr)).every(Boolean); toast(ok ? msg : 'Segnato sul telefono, lo invio quando torna la rete'); }
+function rifai(anim) { S = build(); calc(); render(!!anim); }
+/* stessa voce del Diario precedente; se l'esercizio è già segnato si riscrive quella, senza doppioni */
+const giaFatto = (d, e) => gymOf(d).find(x => x.esercizio === e.nome);
+const exId = (d, e) => 'palestra/' + ((giaFatto(d, e) || {}).id || d + '-' + (e._v1.key || kslug(e.nome)));
+const voce = (d, e, serie, x) => ({ data: d, esercizio: e.nome, gruppo: e.gruppo, serie, ...x, fonte_scheda: true, fonte: 'app', creato: (giaFatto(d, e) || {}).creato || new Date().toISOString() });
+async function salva(l, msg) { const ok = await registra(l); toast(ok ? msg : navigator.onLine ? 'Segnato sul telefono, riprovo a inviarlo da solo' : 'Segnato sul telefono, lo invio quando torna la rete'); }
 function azione(a, v) {
   if (a === 'sd') { ui.sd = v && v !== S.oggi ? v : null; render(false); }
   else if (a === 'wk') { const d = dAdd(sday(), +v); if (S.piano[d]) { ui.sd = d === S.oggi ? null : d; render(false); } }
   else if (a === 'rg') { ui.rg = +v; render(true); }
   else if (a === 'ex') edApri(v);
   else if (a === 'exok') { const [d, i] = v.split('|'), e = S.schede[d].esercizi[i], s = suggestV1(e._v1, d); if (s.kg == null) return edApri(v); salva([[exId(d, e), voce(d, e, Array.from({ length: s.n }, () => ({ rip: s.rip, kg: s.kg })))]], e.nome + ' segnato'); }
-  else if (a === 'exno') { const [d, i] = v.split('|'); salva([[exId(d, S.schede[d].esercizi[i]), null]], 'Annullato'); }
+  else if (a === 'exno') { // elimina la voce vera: servono due tocchi
+    if (ui.arm !== v) { ui.arm = v; render(false); setTimeout(() => { if (ui.arm === v) { ui.arm = false; if (ui.ready) render(false); } }, 4000); return; }
+    ui.arm = false; const [d, i] = v.split('|'), e = S.schede[d].esercizi[i]; if (giaFatto(d, e)) salva([[exId(d, e), null]], e.nome + ' annullato'); }
   else if (a === 'tutta') { const d = sday(), E = S.schede[d].esercizi.filter(e => !gymOf(d).some(x => x.esercizio === e.nome)), ok = E.filter(e => suggestV1(e._v1, d).kg != null);
     salva(ok.map(e => { const s = suggestV1(e._v1, d); return [exId(d, e), voce(d, e, Array.from({ length: s.n }, () => ({ rip: s.rip, kg: s.kg })))]; }), ok.length < E.length ? 'Segnati, manca chi non ha ancora un carico' : 'Seduta completata'); }
   else if (a === 'edk') { const x = ui.ed.serie[v]; x.ok = !x.ok; document.querySelector(`#sheet .chk[data-v="${v}"]`).setAttribute('aria-pressed', x.ok); }
@@ -116,8 +120,9 @@ function azione(a, v) {
     if (!sk && E.serie.some(x => !(x.rip > 0 && x.rip < 200) || x.kg == null || x.kg < 0 || x.kg > 600)) { $('#ederr').textContent = 'Controlla i numeri: ogni serie vuole chili e ripetizioni (0 kg se a corpo libero).'; return; }
     const y = {}; if (E.rpe && !sk) y.rpe = E.rpe; if (E.nota.trim()) y.nota = E.nota.trim(); if (sk) y.saltato = true;
     closeSheet(); salva([[exId(E.d, E.e), voce(E.d, E.e, sk ? [] : E.serie.map(x => ({ rip: x.rip, kg: x.kg })), y)]], E.e.nome + (sk ? ' saltato' : ' salvato')); if (ui.modo === 'atleta') seduta(E.d); }
-  else if (a === 'libera') { closeSheet(); const on = !S.piano[v].libera, vero = !!(L.base.OVR[v] || {}).libera; salva([['libera-' + v, on === vero ? null : { col: 'piano', data: v, libera: on }]], on ? 'Giornata libera, fuori dalle medie' : 'Giornata libera annullata'); }
-  else if (a === 'svuota') { if (!ui.arm) { ui.arm = true; render(false); setTimeout(() => { ui.arm = false; if (ui.ready) render(false); }, 4000); } else { ui.arm = false; salva(Object.keys(PV.items).map(id => [id, null]), 'Prove cancellate'); } }
+  else if (a === 'edno') { const E = ui.ed; if (!E.arm) { E.arm = true; edDraw(); setTimeout(() => { if (ui.ed === E && E.arm) { E.arm = false; if (document.body.classList.contains('open') && $('#ednota')) edDraw(); } }, 4000); return; }
+    closeSheet(); E.arm = false; salva([[exId(E.d, E.e), null]], E.e.nome + ' tolto'); if (ui.modo === 'atleta') seduta(E.d); }
+  else if (a === 'libera') { closeSheet(); const on = !S.piano[v].libera; salva([['piano/' + v, { libera: on }]], on ? 'Giornata libera, fuori dalle medie' : 'Giornata libera annullata'); }
   else return false;
   return true;
 }

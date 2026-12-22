@@ -1,9 +1,9 @@
-# Diario Vetro (prova)
+# Diario Vetro
 
-App separata dal Diario (`../index.html`), pubblicata in `/nuova/`. Legge i dati veri con la funzione `vetro_sync()`, non li modifica mai: scrive solo nella tabella `vetro_docs`. Entrambe rispondono solo all'account proprietario.
+App principale, pubblicata in `/nuova/`. Legge i dati con la funzione `vetro_sync()` e scrive in `diario_docs`, la stessa tabella e lo stesso formato del Diario precedente (`../index.html`), che resta online come riserva. Tutto risponde solo all'account proprietario.
 
 - `accesso.js`: login (sessione separata, `vetro-auth`), lettura, copia per l'uso offline, service worker. `dati.js`: stessa logica di piano e progressione del Diario.
-- `prova.js`: le serie segnate qui, in area di prova, con coda offline. `standard.js`: modalità Standard. `app.js`: modalità Atleta, colori, grafici. `corpo.js`: figura muscolare. `stile.css`: vetro, sfondi, stili.
+- `registro.js`: salvataggio di serie e giornate libere, con coda offline. `standard.js`: modalità Standard. `app.js`: modalità Atleta, colori, grafici. `corpo.js`: figura muscolare. `stile.css`: vetro, sfondi, stili.
 - A ogni rilascio aumentare `V` in `sw.js`.
 - Mai dati personali nel repository: storico, record e tappe stanno nella riga `privato` di `vetro_docs`.
 

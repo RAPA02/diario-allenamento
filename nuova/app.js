@@ -1,4 +1,4 @@
-/* Diario Vetro: interfaccia. I dati arrivano da dati.js; la modalità Standard sta in standard.js, gli inserimenti di prova in prova.js. */
+/* Diario Vetro: interfaccia. I dati arrivano da dati.js; la modalità Standard sta in standard.js, il salvataggio in registro.js. */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nf = (v, d = 0) => v == null || !isFinite(v) ? '–' : Number(v).toLocaleString('it-IT', { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: 'always' });
@@ -340,7 +340,7 @@ function seduta(d) {
   if (w) h += `<div class="tri row" style="margin:12px 0;display:grid"><div>Durata<b>${w.min} min</b></div><div>Battito<b>${nf(w.fc)}</b></div><div>Calorie<b>${nf(w.kcal)}</b></div></div>`;
   if (p && p.tipo === 'gym') { const E = S.schede[d].esercizi;
     h += E.map(e => { const x = g.find(q => q.esercizio === e.nome), s = suggestV1(e._v1, d); return `<button class="li" data-act="ex" data-v="${d}|${E.indexOf(e)}" style="align-items:flex-start"><div><b>${esc(e.nome)}</b><small>${x ? (x.saltato ? 'Saltato' : esc(serieTxt(x.serie)) + (x.rpe ? ' · RPE ' + x.rpe : '')) : esc(s.why)}</small><div class="sets" style="--c:var(${s.up && !x ? '--li' : '--vi'})">${(x && !x.saltato ? x.serie : Array(s.n).fill(0)).map(() => `<i class="${x ? '' : 'o'}"></i>`).join('')}</div></div><div class="r"><b style="font-size:21px;font-weight:400">${(k => k ? kgf(k) + ' kg' : 'Libero')(x && x.serie.length ? Math.max(...x.serie.map(q => q.kg || 0)) : s.kg || 0)}</b><small>${x ? (x.saltato ? '' : 'fatto') : `${s.n} × ${s.rip}${s.up ? ', sali' : ''}`}</small></div></button>`; }).join('');
-    h += '<p class="cap" style="margin-top:12px">Tocca un esercizio per segnare le serie. È un\'area di prova: il Diario che usi ora non cambia.</p>'; }
+    h += '<p class="cap" style="margin-top:12px">Tocca un esercizio per segnare le serie.</p>'; }
   else if (r.length) h += r.map(q => `<div class="tri row" style="margin:12px 0;display:grid"><div>Distanza<b>${nf(q.km, 2)} km</b></div><div>Passo<b>${pace(q.p)}/km</b></div><div>Battito<b>${nf(q.fc)}</b></div></div>`).join('');
   else if (p && p.tipo === 'run') h += `<p style="margin-top:8px">${p.test ? '' : `Tetto ${S.obiettivi.fc_facile} battiti: devi riuscire a parlare in frasi intere.`} ${d < S.oggi ? 'Non risulta corsa.' : ''}</p>`;
   else if (!w) h += '<p style="margin-top:8px">Recupero: cammina, dormi, resta sulle proteine.</p>';
@@ -380,10 +380,10 @@ addEventListener('hashchange', () => { const t = location.hash.slice(1); if (V[t
 
 /* ============================================================ avvio */
 let busy = false;
-const ricalcola = () => { applyProva(); ui.err = null; S = build(); calc(); ui.ready = true; };
+const ricalcola = () => { ui.err = null; S = build(); calc(); ui.ready = true; };
 async function load(man) {
   if (busy || !acceso) return; busy = true; const first = !ui.ready; if (first) { ui.err = null; render(false); }
-  try { await Promise.all([loadPayload(), loadProva()]); ricalcola(); } catch (e) { console.error(e); ui.err = errText(e); if (!first && man) toast(ui.err); }
+  try { await loadPayload(); ricalcola(); } catch (e) { console.error(e); ui.err = errText(e); if (!first && man) toast(ui.err); }
   busy = false; if (first || !document.body.classList.contains('open')) render(first || man);
 }
 { const t = location.hash.slice(1); if (V[t]) { ui.tab = t; ui.modo = modoDi(t); } else ui.tab = ui.modo === 'atleta' ? 'oggi' : 'home'; }
