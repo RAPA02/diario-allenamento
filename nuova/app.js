@@ -130,14 +130,15 @@ const V = {
   oggi() {
     const t = S.oggi, d = sday(), fut = d > t, r = fut ? t : d, o = S.obiettivi, v = testaGiorno(d, 'c3'), ws = lunedi(d), wd = range(ws, 7), al = d === t ? '' : ` al ${dS(r)}`;
     const c14 = range(dAdd(r, -13), 14), mv = (x, n) => sum(range(dAdd(x, 1 - n), n).map(q => A.min[q] || 0)) / n, a7 = c14.map(x => mv(x, 7)), a28 = c14.map(x => mv(x, 28)), rap = last(a28) ? last(a7) / last(a28) : 1;
-    const g21 = range(dAdd(r, -20), 21), pg = g21.map(x => A.pesoM(x)), pv = pg.filter(x => x != null), pa = last(pg), pa0 = A.pesoM(dAdd(r, -7)), att = o.base_kg + dDiff(r, o.base_data) / 7 * o.ritmo_kg_sett;
-    const km = sum(A.runs.filter(x => x.d >= ws && x.d <= wd[6]).map(x => x.km)), ses = wd.filter(x => A.gymD.includes(x)).length, gap = Math.round((o.mezza_stima_s - o.mezza_obiettivo_s) / 60);
+    const g21 = range(dAdd(r, -20), 21), pg = g21.map(x => A.pesoM(x)), pv = pg.filter(x => x != null), pa = last(pg), pa0 = A.pesoM(dAdd(r, -7)), att = o.base_kg + (OSPITE ? Math.max(0, dDiff(r, o.base_data)) : dDiff(r, o.base_data)) / 7 * o.ritmo_kg_sett;
+    const km = sum(A.runs.filter(x => x.d >= ws && x.d <= wd[6]).map(x => x.km)), ses = wd.filter(x => A.gymD.includes(x) || OSPITE && A.acts.some(q => q.d === x && q.t === 'palestra')).length, gap = Math.round((o.mezza_stima_s - o.mezza_obiettivo_s) / 60);
     v.eye += ` · Settimana ${progWeek(d)}`; v.cls = 'std oga';
-    v.cards.push(anCal(d), anPro(d),
-      card('c3', 'Peso', pa0 && pa ? sgn(pa - pa0, 2) + ' kg/sett' : '', `<div class="big">${N(pa, 1)}<small>kg</small></div><div class="cap">Media 7 giorni${al}. Attesi ${nf(att, 1)} kg per la massa.</div>${pv.length > 1 ? `<div class="fill">${line([{ v: pg, c: '--vi', fill: .3, fine: 1, lo: Math.min(...pv, att) - .3, hi: Math.max(...pv, att) + .3 }], { ref: [{ v: att }], tips: g21.map((x, i) => `<b>${dG(x)}</b>${pg[i] == null ? 'Nessun peso' : `media ${nf(pg[i], 2)} kg`}${(q => q ? '<br>bilancia ' + nf(q.kg, 1) + ' kg' : '')(S.S.peso.find(q => q.data === x))}`) })}</div>` : ''}`),
+    v.cards.push(anCal(d), OSPITE ? anSett(d) : anPro(d),
+      card('c3', 'Peso', pa0 && pa ? sgn(pa - pa0, 2) + ' kg/sett' : '', `<div class="big">${N(pa, 1)}<small>kg</small></div><div class="cap">Media 7 giorni${al}. ${OSPITE ? attesoTxt(att) : `Attesi ${nf(att, 1)} kg per la massa.`}</div>${pv.length > 1 ? `<div class="fill">${line([{ v: pg, c: '--vi', fill: .3, fine: 1, lo: Math.min(...pv, att) - .3, hi: Math.max(...pv, att) + .3 }], { ref: [{ v: att }], tips: g21.map((x, i) => `<b>${dG(x)}</b>${pg[i] == null ? 'Nessun peso' : `media ${nf(pg[i], 2)} kg`}${(q => q ? '<br>bilancia ' + nf(q.kg, 1) + ' kg' : '')(S.S.peso.find(q => q.data === x))}`) })}</div>` : ''}`),
       card('c4', 'Volume settimana', `${ses} pesi · ${nf(km, 1)} km`, `<div class="big">${N(settOre(d), 1)}<small>ore</small></div><div class="cap">${dS(ws)} – ${dS(wd[6])} · prima ${nf(settOre(dAdd(d, -7)), 1)} ore</div><div class="fill">${bars(wd.map(x => ({ v: A.min[x] || 0, lite: x !== d, l: GG[dow(x)][0], tip: `<b>${dG(x)}</b>${A.min[x] ? A.min[x] + ' minuti' : x >= t ? 'In programma: ' + esc(pTit(x) || 'Riposo') : 'Riposo'}` })), '--mint')}</div>`),
       card('c4', 'Carico', '14 giorni', `<div class="fill" style="margin:0">${line([{ v: a28, c: '--cy', fill: .32, lo: 0, hi: Math.max(1, ...a7, ...a28) }, { v: a7, c: '--or', lo: 0, hi: Math.max(1, ...a7, ...a28) }], { tips: c14.map((x, i) => `<b>${dG(x)}</b>7 giorni: ${nf(a7[i])} min al giorno<br>28 giorni: ${nf(a28[i])} min al giorno`) })}</div><div class="tri" style="margin-top:12px;text-align:left"><div>28 giorni<b>${nf(last(a28))} min</b></div><div>7 giorni<b>${nf(last(a7))} min</b></div><div>Crescita<b>${rap > 1.3 ? 'alta' : rap < .8 ? 'in calo' : 'regolare'}</b></div></div>`),
-      card('c4', 'Mezza', gap > 0 ? `−${gap} min` : 'Ci sei', `<div class="big">${hms(o.mezza_stima_s).slice(0, 4)}</div><div class="cap" style="color:#fff;font-weight:600">Stima di oggi</div><div class="cap">Obiettivo sotto 2:00. Forbice ${hms(o.mezza_min_s).slice(0, 4)}–${hms(o.mezza_max_s).slice(0, 4)}</div>`, { act: 'tab', v: 'mezza' }));
+      OSPITE ? mezzaOggi() : card('c4', 'Mezza', gap > 0 ? `−${gap} min` : 'Ci sei', `<div class="big">${hms(o.mezza_stima_s).slice(0, 4)}</div><div class="cap" style="color:#fff;font-weight:600">Stima di oggi</div><div class="cap">Obiettivo sotto 2:00. Forbice ${hms(o.mezza_min_s).slice(0, 4)}–${hms(o.mezza_max_s).slice(0, 4)}</div>`, { act: 'tab', v: 'mezza' }));
+    if (OSPITE) { if (matchMedia('(min-width:1080px)').matches) v.cards.splice(5, 0, ...v.cards.splice(2, 1)); v.cards.splice(1, 0, avvisoColleg()); }
     return v;
   },
   forza() {
@@ -325,7 +326,7 @@ function rail() {
   if (b.offsetWidth) { i.style.width = b.offsetWidth + 'px'; i.style.height = b.offsetHeight + 'px'; i.style.transform = `translate(${b.offsetLeft}px,${b.offsetTop}px)`; }
 }
 function selMu() { document.querySelectorAll('.fig .mu').forEach(g => g.classList.toggle('sel', g.dataset.mu === ui.mu)); }
-function go(t) { closeSheet(); if (OSPITE && !aperta(t)) t = PROF && ui.modo === 'atleta' ? 'forza' : 'home'; if (!V[t]) t = ui.modo === 'atleta' ? 'oggi' : 'home'; ui.modo = modoDi(t); const same = t === ui.tab; ui.tab = t; if (!same) ui.day = ui.mese = null; try { history.replaceState(null, '', '#' + t); } catch (e) { } window.scrollTo(0, 0); render(true); }
+function go(t) { closeSheet(); if (OSPITE && !aperta(t)) t = PROF && ui.modo === 'atleta' ? 'oggi' : 'home'; if (!V[t]) t = ui.modo === 'atleta' ? 'oggi' : 'home'; ui.modo = modoDi(t); const same = t === ui.tab; ui.tab = t; if (!same) ui.day = ui.mese = null; try { history.replaceState(null, '', '#' + t); } catch (e) { } window.scrollTo(0, 0); render(true); }
 function cambiaModo(m) { if (m === ui.modo) { closeSheet(); return; } ls('modo', m); go((OSPITE ? PONTEG : PONTE)[ui.tab] || 'andamenti'); }
 
 /* ============================================================ pannello */
@@ -381,7 +382,7 @@ addEventListener('hashchange', () => { const t = location.hash.slice(1); if (V[t
 
 /* ============================================================ avvio */
 let busy = false;
-const ricalcola = () => { ui.err = null; S = build(); calc(); ui.ready = true; if (OSPITE) { if (!aperta(ui.tab)) ui.tab = PROF && ls('modo') === 'atleta' ? 'forza' : 'home'; ui.modo = modoDi(ui.tab); } };
+const ricalcola = () => { ui.err = null; S = build(); calc(); ui.ready = true; if (OSPITE) { if (!aperta(ui.tab) || ui.tab === 'oggi' && !ls('modo') && !location.hash) ui.tab = PROF && ls('modo') === 'atleta' ? 'oggi' : 'home'; ui.modo = modoDi(ui.tab); } };
 async function load(man) {
   if (busy || !acceso) return; busy = true; const first = !ui.ready; if (first) { ui.err = null; render(false); }
   try { await loadPayload(); ricalcola(); } catch (e) { console.error(e); ui.err = errText(e); if (!first && man) toast(ui.err); }

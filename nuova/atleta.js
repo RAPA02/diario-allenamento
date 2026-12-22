@@ -1,8 +1,8 @@
-/* Modalità Atleta per gli altri utenti: Forza, Corsa, Cibo, Piano, Attività, Mezza, Anno.
-   Oggi, Salute e Fonti sono scritte per i dati Garmin e per ora restano al proprietario.
+/* Modalità Atleta per gli altri utenti: Oggi, Forza, Corsa, Cibo, Piano, Attività, Mezza, Anno.
+   Salute e Fonti sono scritte per i dati Garmin e per ora restano al proprietario. In Oggi, al posto della prontezza c'è la settimana.
    Corsa e Mezza hanno una versione loro: qui non ci sono zone, cadenza, storico Strava e fasi di gara. */
-const NAVG = [['forza', 'Forza', 1], ['corsa', 'Corsa', 1], ['cibo', 'Cibo', 1], ['piano', 'Piano', 1], ['attivita', 'Attività'], ['mezza', 'Mezza'], ['anno', 'Anno']];
-const PONTEG = { home: 'piano', scheda: 'forza', andamenti: 'corsa', forza: 'scheda', piano: 'home', attivita: 'home' };
+const NAVG = [['oggi', 'Oggi', 1], ['forza', 'Forza', 1], ['corsa', 'Corsa', 1], ['cibo', 'Cibo', 1], ['piano', 'Piano', 1], ['attivita', 'Attività'], ['mezza', 'Mezza'], ['anno', 'Anno']];
+const PONTEG = { home: 'oggi', scheda: 'forza', andamenti: 'corsa', oggi: 'home', forza: 'scheda', piano: 'scheda', attivita: 'home' };
 const aperta = t => !!VS[t] || !!PROF && NAVG.some(n => n[0] === t);
 const MZ = 21.0975, km1 = s => `${pace(s)}/km`;
 const vuoto = (eye, t, s, testo) => ({ eye, h: T2(t, s), sub: [], cards: [card('c12', 'Ancora vuoto', '', `<p>${testo}</p>${X.st.salute ? '' : '<button class="btn2" style="margin-top:14px" data-act="colleg">Collegamenti</button>'}`)] });
@@ -11,6 +11,17 @@ const riga = (a, b, nota) => `<div class="li"><div><b>${a}</b>${nota ? `<small>$
 const migliore = (R, km) => R.filter(r => r.km >= km).sort((p, q) => p.p - q.p)[0];
 /* intervallo di un grafico, mai più stretto di mn */
 const campoG = (v, mn) => { const f = v.filter(x => x != null); if (!f.length) return [0, 1]; const a = Math.min(...f), b = Math.max(...f), e = Math.max(0, mn - (b - a)) / 2; return [a - e, b + e]; };
+
+/* sedute della settimana scelta, fatte su previste */
+function anSett(d) {
+  const w = range(lunedi(d), 7).filter(x => S.piano[x] && S.piano[x].tipo !== 'rest' && !S.piano[x].libera), f = w.filter(fatto).length, r = w.filter(x => S.piano[x].tipo === 'run').length;
+  return card('half an', 'Settimana', '', ring(w.length ? f / w.length * 100 : 0, '--li', `<b>${w.length ? N(f) : '–'}</b><em>${w.length ? 'di ' + w.length : 'libera'}</em>`) + `<div class="anl">${w.length ? `<span>${w.length - r} pesi</span><span>${r} ${r === 1 ? 'corsa' : 'corse'}</span>` : '<span>Nessuna seduta</span>'}</div>`, { act: 'tab', v: 'piano' });
+}
+const attesoTxt = a => { const r = S.obiettivi.ritmo_kg_sett; return r ? `Attesi ${nf(a, 1)} kg per la ${r < 0 ? 'definizione' : 'massa'}.` : `Obiettivo: restare intorno a ${nf(a, 1)}.`; };
+function mezzaOggi() {
+  const o = S.obiettivi, e = o.mezza_stima_s, m = o.mezza_obiettivo_s, g = e && m ? Math.round((e - m) / 60) : null, h = s => hms(Math.round(s / 60) * 60).slice(0, 4);
+  return card('c4', 'Mezza', g == null ? '' : g > 0 ? `−${g} min` : 'Ci sei', e ? `<div class="big">${h(e)}</div><div class="cap" style="color:#fff;font-weight:600">Stima di oggi</div><div class="cap">${m ? `Meta ${h(m)}. ` : ''}Forbice ${h(o.mezza_min_s)}–${h(o.mezza_max_s)}</div>` : '<p class="cap">La stima arriva con la prima corsa di almeno 3 km.</p>', { act: 'tab', v: 'mezza' });
+}
 
 const VG = {
   corsa() {
@@ -45,6 +56,6 @@ const VG = {
 /* meta della mezza: passi da 5 minuti, si parte dalla stima di oggi */
 function metaS(v) {
   const o = S.obiettivi; if (v == null) v = o.mezza_obiettivo_s || Math.round((o.mezza_stima_s || 7200) / 300) * 300; v = ui.mz = Math.max(4800, Math.min(12600, v)); const e = o.mezza_stima_s, g = e && Math.round((e - v) / 60);
-  const h = `<h2>La tua meta</h2><div class="kc"><button class="btn2" data-act="mz" data-v="-300" aria-label="Togli 5 minuti" ${v <= 4800 ? 'disabled' : ''}>−</button><div class="big">${hms(v).slice(0, 4)}</div><button class="btn2" data-act="mz" data-v="300" aria-label="Aggiungi 5 minuti" ${v >= 12600 ? 'disabled' : ''}>+</button></div><p class="cap" style="margin:14px 0">Passo ${km1(v / MZ)} per 21,1 km.${e ? ` Oggi la stima è ${hms(e).slice(0, 4)}${g > 0 ? `: ${g} minuti da togliere` : ''}.` : ''}</p><button class="btn" style="width:100%" data-act="mzok">Salva</button>`;
+  const h = `<h2>La tua meta</h2><div class="kc"><button class="btn2" data-act="mz" data-v="-300" aria-label="Togli 5 minuti" ${v <= 4800 ? 'disabled' : ''}>−</button><div class="big">${hms(v).slice(0, 4)}</div><button class="btn2" data-act="mz" data-v="300" aria-label="Aggiungi 5 minuti" ${v >= 12600 ? 'disabled' : ''}>+</button></div><p class="cap" style="margin:14px 0">Passo ${km1(v / MZ)} per 21,1 km.${e ? ` Oggi la stima è ${hms(Math.round(e / 60) * 60).slice(0, 4)}${g > 0 ? `: ${g} minuti da togliere` : ''}.` : ''}</p><button class="btn" style="width:100%" data-act="mzok">Salva</button>`;
   if (document.querySelector('#sheet .kc') && document.body.classList.contains('open')) $('#sheet').innerHTML = '<div class="grab"></div>' + h; else openSheet(h);
 }
