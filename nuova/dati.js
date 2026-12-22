@@ -189,12 +189,13 @@ function ingestG(rows) {
 }
 /* ---------- Diario Vetro: caricamento ---------- */
 function applyDocs(rows) {
-  const raw = {}; COLS.forEach(c => raw[c] = []); const OVR = {}, SCH = {}; let CFG = {}, pf = null, st = null, pg = null;
+  const raw = {}; COLS.forEach(c => raw[c] = []); const OVR = {}, SCH = {}; let CFG = {}, sez = {}, pf = null, st = null, pg = null;
   rows.forEach(r => { const d = r.data || {};
     if (COLS.indexOf(r.col) >= 0) { if (typeof d.data === 'string') raw[r.col].push(Object.assign({}, d, { id: r.id })); }
     else if (r.col === 'piano') OVR[r.id] = d; else if (r.col === 'schede') SCH[r.id] = d; else if (r.col === 'impostazioni' && r.id === 'obiettivi') CFG = Object.assign({}, d);
+    else if (OSPITE && r.col === 'impostazioni' && r.id === 'sezioni') sez = d;
     else if (OSPITE && r.col === 'impostazioni' && r.id === 'profilo') pf = d; else if (OSPITE && r.col === 'impostazioni' && r.id === 'settimana') { st = d.giorni; pg = d.programma; } });
-  PROF = pf && st ? pf : null; SETT = PROF ? st : null; L.PROGR = pg; if (PROF) { PROG_START = PLAN_FROM = mon(PROF.inizio); FC_EASY = PROF.fc_facile; }
+  PROF = pf && st ? pf : null; SETT = PROF ? st : null; L.PROGR = pg; L.SEZ = sez; if (PROF) { PROG_START = PLAN_FROM = mon(PROF.inizio); FC_EASY = PROF.fc_facile; }
   L.raw = raw; L.OVR = OVR; L.SCH = SCH; L.CFG = CFG; COLS.forEach(c => L.loaded[c] = 1);
 }
 /* X = dati che il Diario attuale non legge: zone FC, VO2max, singoli alimenti, curva Body Battery, storico Strava */

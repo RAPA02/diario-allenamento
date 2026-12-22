@@ -11,8 +11,8 @@ function stato(d) {
 const ST = { done: 'fatto', part: 'in corso', rest: 'riposo', miss: 'non fatto', free: 'giornata libera', plan: 'previsto' };
 function weekCard() {
   const s = sday(), w = range(lunedi(s), 7), off = dDiff(w[0], lunedi(S.oggi)) / 7;
-  return card('c12 wkc', '', '', `<div class="wk">${w.map(d => { const p = S.piano[d], q = stato(d), k = !p || p.libera || p.tipo === 'rest' ? 'altro' : p.tipo === 'run' ? 'corsa' : 'forza';
-    return `<button data-act="sd" data-v="${d}" aria-pressed="${d === s}" aria-label="${GG[dow(d)]} ${dd(d)}, ${esc(p ? pTit(d) : 'fuori dal piano')}, ${ST[q]}"><span>${GG[dow(d)][0]}</span><i class="${q}" style="--c:var(${k === 'corsa' ? '--mint' : '--vi'})">${k === 'altro' ? '' : ico(k)}</i><b class="${d === S.oggi ? 'now' : ''}">${dd(d)}</b></button>`; }).join('')}</div>
+  return card('c12 wkc', '', '', `<div class="wk">${w.map(d => { const p = S.piano[d], q = stato(d), k = !p || p.libera || p.tipo === 'rest' ? 'altro' : p.tipo === 'run' ? 'corsa' : 'forza', lt = k === 'altro' && jjDi(d).length;
+    return `<button data-act="sd" data-v="${d}" aria-pressed="${d === s}" aria-label="${GG[dow(d)]} ${dd(d)}, ${esc(p ? pTit(d) : 'fuori dal piano')}, ${ST[q]}"><span>${GG[dow(d)][0]}</span><i class="${lt ? 'done' : q}" style="--c:var(${lt ? '--ye' : k === 'corsa' ? '--mint' : '--vi'})">${lt ? ico('lotta') : k === 'altro' ? '' : ico(k)}</i><b class="${d === S.oggi ? 'now' : ''}">${dd(d)}</b></button>`; }).join('')}</div>
     <div class="wkf"><button data-act="wk" data-v="-7" aria-label="Settimana prima">‹</button><span>${off === 0 ? 'Questa settimana' : off === -1 ? 'Settimana scorsa' : off === 1 ? 'Prossima settimana' : dS(w[0]) + ' – ' + dS(w[6])}</span><button data-act="wk" data-v="7" aria-label="Settimana dopo">›</button></div>`);
 }
 const segs = d => `<div class="segs">${S.schede[d].esercizi.map(e => { const x = gymOf(d).find(q => q.esercizio === e.nome); return `<i class="${x ? (x.saltato ? 's' : 'f') : ''}"></i>`; }).join('')}</div>`;
@@ -21,7 +21,7 @@ const inviaBox = () => { const n = nCoda(); return n ? `<p class="cap note12">${
 const freeBtn = d => `<button class="btn2" data-act="libera" data-v="${d}">${S.piano[d] && S.piano[d].libera ? 'Annulla giornata libera' : 'Segna giornata libera'}</button>`;
 
 /* calorie e macro del giorno: scheda in Standard, pannello in Atleta */
-const calPill = d => (S.piano[d] || {}).libera ? 'fuori dalle medie' : A.run(d) ? `+${S.obiettivi.kcal_corsa} per la corsa` : '';
+const calPill = d => (S.piano[d] || {}).libera ? 'fuori dalle medie' : jjBonus(d) ? `+${jjBonus(d) + (A.run(d) ? S.obiettivi.kcal_corsa : 0)} per ${A.run(d) ? 'corsa e ' : 'il '}jiu-jitsu` : A.run(d) ? `+${S.obiettivi.kcal_corsa} per la corsa` : '';
 function calCorpo(d) {
   const f = A.food(d), g = A.tgt(d);
   return `<div class="big">${N(f ? f.k : 0)}<small>di ${nf(g.k)} kcal</small></div>${(S.piano[d] || {}).libera ? '' : [['Proteine', 'p', '--or'], ['Carboidrati', 'c', '--ye'], ['Grassi', 'g', '--pk']].map((r, i) => `<div class="mc"><p><span>${r[0]}</span><span>${nf(f ? f[r[1]] : 0)} / ${nf(g[r[1]])} g</span></p><u><s style="--w:${Math.min(100, (f ? f[r[1]] : 0) / g[r[1]] * 100)}%;--c:var(${r[2]});--i:${i}"></s></u></div>`).join('')}<div class="rowb"><span class="cap">${f ? 'Da FatSecret' : 'Nessun pasto registrato'}</span>${freeBtn(d)}</div>`;
@@ -71,7 +71,7 @@ const VS = {
       OSPITE && !sum(kw) ? '' : card('c6', 'Corsa', '6 settimane', `<div class="big">${N(last(kw), 1)}<small>km questa settimana</small></div><div class="fill">${bars(w6.map((a, i) => ({ v: kw[i], l: dS(a), lite: i === 5, tip: `<b>Settimana del ${dS(a)}</b>${nf(kw[i], 1)} km` })), '--mint')}</div>`),
       card('c6', 'Palestra', gd.length + ' sedute', exs.length ? '<p class="cap">Ultima volta contro la volta prima</p>' + exs.map(x => `<div class="li"><div><b>${esc(x.n)}</b><small>${x.a.rip}×${kgf(x.a.kg)} → ${x.b.rip}×${kgf(x.b.kg)} kg</small></div><div class="r"><b>${Math.abs(x.g) < .005 ? 'pari' : sgn(x.g * 100, 0) + '%'}</b></div></div>`).join('') : '<p class="cap">Servono almeno due sedute per confrontare i carichi.</p>'),
       card('c6', 'Sonno', 'media ' + hm(sl), `<div class="fill ${n > 7 ? 'fitte' : ''}" style="margin:0">${bars(D.map((d, i) => ({ v: m[d] && m[d].sleep, l: lb(d, i), tip: `<b>${dG(d)}</b>${m[d] && m[d].sleep ? hm(m[d].sleep) : 'Nessun dato'}` })), '--cy', null, 9)}</div>`),
-      OSPITE ? '' : card('c6', 'Mezza maratona', gap > 0 ? `mancano ${gap} min` : 'Ci sei', `<div class="big">${hms(o.mezza_stima_s).slice(0, 4)}<small>stima di oggi</small></div><div class="cap">Obiettivo sotto le 2 ore: ${pace(o.mezza_obiettivo_s / 21.0975)}/km contro ${pace(o.mezza_stima_s / 21.0975)}/km di oggi.</div>`)] };
+      OSPITE ? jjAnd(Math.max(n, 30)) : card('c6', 'Mezza maratona', gap > 0 ? `mancano ${gap} min` : 'Ci sei', `<div class="big">${hms(o.mezza_stima_s).slice(0, 4)}<small>stima di oggi</small></div><div class="cap">Obiettivo sotto le 2 ore: ${pace(o.mezza_obiettivo_s / 21.0975)}/km contro ${pace(o.mezza_stima_s / 21.0975)}/km di oggi.</div>`)] };
   }
 };
 function exCard(e, i, d) {

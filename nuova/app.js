@@ -20,14 +20,15 @@ const I = {
   andamenti: '<path d="M5 20v-6M12 20V9M19 20V4"/>',
   imposta: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
   colori: '<path d="M12 4a8 8 0 1 0 0 16c1.500 0 2-.9 1.600-2-.5-1.400.3-2.500 1.900-2.500H17a3 3 0 0 0 3-3C20 7.500 16.500 4 12 4z"/><circle cx="8.300" cy="11" r=".8"/><circle cx="12" cy="8.300" r=".8"/><circle cx="15.700" cy="10.500" r=".8"/>',
+  lotta: '<path d="M3 8.500h18v5H3z"/><path d="M9.500 8.500h5v5h-5zM10.500 13.500 7 20.500M13.500 13.500l3.500 7"/>',
   bici: '<circle cx="6" cy="16" r="3.500"/><circle cx="18" cy="16" r="3.500"/><path d="m6 16 4-7h5l3 7M10 9l3 7H6M14 6h2"/>'
 };
 const ico = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
 const NAV = [['oggi', 'Oggi', 1], ['forza', 'Forza', 1], ['salute', 'Salute', 1], ['attivita', 'Attività'], ['corsa', 'Corsa', 1], ['cibo', 'Cibo', 1], ['piano', 'Piano'], ['mezza', 'Mezza'], ['anno', 'Anno'], ['fonti', 'Fonti']];
 const NAVS = [['home', 'Oggi', 1, 'oggi'], ['scheda', 'Scheda', 1, 'forza'], ['andamenti', 'Andamenti', 1, 'andamenti']];
-const nav = () => ui.modo === 'atleta' ? (OSPITE ? NAVG : NAV) : NAVS, modoDi = t => NAVS.some(n => n[0] === t) ? 'standard' : 'atleta';
+const nav = () => ui.modo === 'atleta' ? (OSPITE ? navG() : NAV) : NAVS, modoDi = t => NAVS.some(n => n[0] === t) ? 'standard' : 'atleta';
 const PONTE = { home: 'oggi', scheda: 'forza', andamenti: 'salute', oggi: 'home', forza: 'scheda', piano: 'scheda', attivita: 'scheda', fonti: 'home' };
-const SP = { corsa: ['Corsa', '--mint'], palestra: ['Palestra', '--vi'], bici: ['Bici', '--or'], cammino: ['Camminata', '--cy'], altro: ['Altro', '--pk'] };
+const SP = { corsa: ['Corsa', '--mint'], palestra: ['Palestra', '--vi'], bici: ['Bici', '--or'], cammino: ['Camminata', '--cy'], altro: ['Altro', '--pk'], lotta: ['Jiu-jitsu', '--ye'] };
 const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem('vetro-' + k); localStorage.setItem('vetro-' + k, v); } catch (e) { return null; } };
 // 22/12: Aurora è il nuovo sfondo iniziale, anche per chi ne aveva già scelto uno prima
 if (ls('sfondo-v') !== '2') { ls('sfondo', 'aurora'); ls('sfondo-v', '2'); }
@@ -40,6 +41,7 @@ function calc() {
   const t = S.oggi, m = S.G.m, W = S.G.w, first = W.length ? W[0].s.slice(0, 10) : t, a = {};
   a.acts = X.priv.attivita.filter(x => x.d < first).map(x => ({ d: x.d, t: x.t, min: x.min, km: x.km, fc: x.fc, el: x.el, src: 'Strava' }))
     .concat(W.map(w => ({ id: w.id, n: w.n, d: w.s.slice(0, 10), ora: w.s.slice(11), t: gType(w.n), min: Math.round(w.du / 60), s: w.du, km: gType(w.n) === 'palestra' ? null : w.km, fc: numv(w.fc), kcal: numv(w.kcal), x: X.act[w.id], src: OSPITE ? 'Orologio' : 'Garmin' })));
+  if (jjOn()) a.acts = a.acts.concat(jjL().map(x => ({ id: x.id, jj: 1, d: x.data, ora: '', t: 'lotta', n: 'Jiu-jitsu', min: Math.round(x.durata_s / 60), s: x.durata_s, km: null, fc: null, kcal: x.kcal, src: 'A mano' }))).sort((p, q) => p.d < q.d ? -1 : p.d > q.d ? 1 : 0);
   a.min = {}; a.acts.forEach(x => { if (x.t !== 'cammino') a.min[x.d] = (a.min[x.d] || 0) + x.min; });
   a.runs = a.acts.filter(x => x.t === 'corsa' && x.km > 1).map(x => ({ ...x, s: x.s || x.min * 60 })).map(x => ({ ...x, p: x.s / x.km }));
   a.gym = S.S.palestra.filter(x => !x.saltato && x.serie.length && x.data <= t).sort((p, q) => p.data < q.data ? -1 : 1);
@@ -47,7 +49,7 @@ function calc() {
   a.vol = x => sum(x.serie.map(s => (s.rip || 0) * (s.kg || 0))) * (thumb(x.esercizio) ? 2 : 1);
   a.food = d => { const g = m[d]; return g && g.fkcal > 0 ? { k: g.fkcal, p: g.fp || 0, c: g.fc || 0, g: g.fg || 0 } : null; };
   a.run = d => (S.piano[d] && S.piano[d].tipo === 'run') || a.runs.some(r => r.d === d);
-  a.tgt = d => { const o = S.obiettivi, r = a.run(d); return { k: o.kcal + (r ? o.kcal_corsa : 0), p: o.p, c: o.c + (r ? o.c_corsa : 0), g: o.g }; };
+  a.tgt = d => { const o = S.obiettivi, r = a.run(d), j = jjBonus(d); return { k: o.kcal + (r ? o.kcal_corsa : 0) + j, p: o.p, c: o.c + (r ? o.c_corsa : 0) + Math.round(j / 4), g: o.g }; };
   a.pesoM = (d, n = 7) => avg(S.S.peso.filter(p => p.data <= d && p.data > dAdd(d, -n)).map(p => p.kg));
   /* prontezza di un giorno: scarto dalla media dei 28 giorni precedenti, in deviazioni standard; 50 = giornata tipica */
   a.pront = d => {
@@ -181,7 +183,7 @@ const V = {
     const ld = last(A.gymD), gl = A.gym.filter(x => x.data === ld), w8 = [-7, -6, -5, -4, -3, -2, -1, 0].map(i => dAdd(lunedi(t), i * 7));
     return { eye: `Attività · ${dS(dAdd(t, -13))} – ${dS(t)}`, h: `${N(r14.length)} sedute. <span>In 14 giorni.</span>`, sub: ['Palestra e corsa', OSPITE ? 'Orologio + Diario' : 'Garmin + Diario', `${nf(sum(r14.map(x => x.min)) / 60, 1)} ore`],
       cards: [
-        card('c5 tall', 'Recenti', '14 giorni', `<div class="scrolly">${r14.map(x => { const g = A.gym.filter(q => q.data === x.d), pl = S.piano[x.d]; return `<button class="li" data-act="${x.t === 'corsa' ? 'run' : 'seduta'}" data-v="${x.t === 'corsa' ? x.d + (x.ora || '') : x.d}"><span class="ic" style="--c:var(${SP[x.t][1]})">${ico(x.t === 'palestra' ? 'forza' : x.t === 'bici' ? 'bici' : 'corsa')}</span><div><b>${x.t === 'palestra' ? esc(pl && pl.tipo === 'gym' ? pl.titolo : 'Palestra') : x.t === 'corsa' ? esc(pl && pl.tipo === 'run' ? pl.titolo : 'Corsa') : OSPITE && x.t === 'altro' && x.n ? esc(x.n) : SP[x.t][0]}</b><small>${dG(x.d)}${x.ora ? ', ' + x.ora : ''}</small></div><div class="r"><b>${x.t === 'palestra' || OSPITE && !x.km ? x.min + ' min' : nf(x.km, 1) + ' km'}</b><small>${x.t === 'palestra' ? (g.length ? g.length + ' esercizi · ' : '') : OSPITE && !x.km ? '' : x.min + ' min · '}${nf(x.fc)} bpm</small></div></button>`; }).join('') || '<p class="cap">Nessun allenamento negli ultimi 14 giorni.</p>'}</div>`),
+        card('c5 tall', 'Recenti', '14 giorni', `<div class="scrolly">${r14.map(x => { const g = A.gym.filter(q => q.data === x.d), pl = S.piano[x.d]; return `<button class="li" data-act="${x.jj ? 'jjm' : x.t === 'corsa' ? 'run' : 'seduta'}" data-v="${x.jj ? esc(x.id) : x.t === 'corsa' ? x.d + (x.ora || '') : x.d}"><span class="ic" style="--c:var(${SP[x.t][1]})">${ico(x.t === 'palestra' ? 'forza' : x.t === 'bici' ? 'bici' : x.jj ? 'lotta' : 'corsa')}</span><div><b>${x.t === 'palestra' ? esc(pl && pl.tipo === 'gym' ? pl.titolo : 'Palestra') : x.t === 'corsa' ? esc(pl && pl.tipo === 'run' ? pl.titolo : 'Corsa') : OSPITE && x.t === 'altro' && x.n ? esc(x.n) : SP[x.t][0]}</b><small>${dG(x.d)}${x.ora ? ', ' + x.ora : ''}</small></div><div class="r"><b>${x.t === 'palestra' || OSPITE && !x.km ? x.min + ' min' : nf(x.km, 1) + ' km'}</b><small>${x.t === 'palestra' ? (g.length ? g.length + ' esercizi · ' : '') : OSPITE && !x.km ? '' : x.min + ' min · '}${x.jj ? `circa ${nf(x.kcal)} kcal` : nf(x.fc) + ' bpm'}</small></div></button>`; }).join('') || '<p class="cap">Nessun allenamento negli ultimi 14 giorni.</p>'}</div>`),
         card('c4', 'Come ti alleni', '28 giorni', OSPITE && !r28.length ? '<p class="cap">Nessun allenamento negli ultimi 28 giorni.</p>' : `<div class="donut"><svg viewBox="0 0 100 100" aria-hidden="true">${Object.entries(mix).sort((a, b) => b[1] - a[1]).map(([k, v]) => { const p = v / tm * 100, h = `<circle cx="50" cy="50" r="41" pathLength="100" style="stroke:var(${SP[k][1]});stroke-dasharray:${p} 100;stroke-dashoffset:${-of}"/>`; of += p; return h; }).join('')}</svg><div class="lgv">${Object.entries(mix).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<p><span class="lg" style="margin:0;--c:var(${SP[k][1]});color:#fff;font-size:14px"><i style="margin-top:7px;margin-right:-6px"></i>${SP[k][0]}</span><span>${nf(v / 60, 1)} h</span></p>`).join('')}</div></div>`),
         card('c3', 'Ore a settimana', '8 settimane', bars(w8.map(w => ({ v: settOre(w), l: dd(w), lite: w === lunedi(t), tip: `<b>Settimana del ${dS(w)}</b>${nf(settOre(w), 1)} ore` })), '--mint')),
         card('c7', 'Ultima seduta di pesi', ld ? dG(ld) : '', `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:0 22px">${gl.slice(0, 6).map(x => `<div class="li"><div><b>${esc(x.esercizio)}</b><small>${esc(serieTxt(x.serie))}</small><div class="sets">${x.serie.map(() => '<i></i>').join('')}</div></div><div class="r"><b style="font-size:23px;font-weight:300">${kgf(Math.max(...x.serie.map(s => s.kg || 0)))}<small style="display:inline"> kg</small></b></div></div>`).join('') || '<p class="cap">Nessuna seduta segnata nella Scheda.</p>'}</div>`)
@@ -205,7 +207,7 @@ const V = {
     const t = S.oggi, d = ui.day || t, f = A.food(d) || { k: 0, p: 0, c: 0, g: 0 }, g = A.tgt(d), lib = (S.piano[d] || {}).libera, D7 = range(dAdd(t, -6), 7), E = X.food[d] || [], nm = { Breakfast: 'Colazione', Lunch: 'Pranzo', Dinner: 'Cena', Other: 'Spuntini' };
     const ms = ['Breakfast', 'Other', 'Lunch', 'Dinner'].map(k => ({ k, e: E.filter(x => x.pasto === k) })).filter(x => x.e.length), ok = D7.filter(x => x < t && A.food(x) && !(S.piano[x] || {}).libera), md = k => avg(ok.map(x => A.food(x)[k])), q = d === t;
     const h = lib ? T2('Giornata libera.', 'Fuori dalle medie.') : f.p >= g.p ? T2('Proteine centrate.', `${nf(f.p)} di ${nf(g.p)} g.`) : q ? `Mancano ${N(g.k - f.k)} kcal. <span>E ${nf(g.p - f.p)} g di proteine.</span>` : T2('Proteine corte.', `${nf(f.p)} di ${nf(g.p)} g.`);
-    return { eye: `Cibo · ${q ? 'oggi, ' : ''}${dG(d)}`, h, sub: ['Da FatSecret', `${E.length} alimenti`, A.run(d) ? `Giorno di corsa, +${S.obiettivi.kcal_corsa} kcal` : 'Target base'],
+    return { eye: `Cibo · ${q ? 'oggi, ' : ''}${dG(d)}`, h, sub: ['Da FatSecret', `${E.length} alimenti`, jjBonus(d) ? `Obiettivo ${calPill(d)}` : A.run(d) ? `Giorno di corsa, +${S.obiettivi.kcal_corsa} kcal` : 'Target base'],
       side: D7.map(x => `<button class="chip" data-act="day" data-v="${x}" aria-pressed="${x === d}">${x === t ? 'Oggi' : dG(x).slice(0, 6)}</button>`).reverse().join(''),
       cards: [
         card('c3', 'Energia del giorno', `${nf(f.k / g.k * 100)}%`, ring([f.p / g.p * 100, f.c / g.c * 100, f.g / g.g * 100], ['--or', '--ye', '--pk'], `<b>${N(f.k)}</b><em>di ${nf(g.k)} kcal</em>`, 6.5, 'sm') + `<div class="tri" style="margin-top:auto"><div class="lgx">Proteine<b>${nf(f.p)} g</b></div><div>Carboidrati<b>${nf(f.c)} g</b></div><div>Grassi<b>${nf(f.g)} g</b></div></div>`),
@@ -220,7 +222,7 @@ const V = {
     return { eye: `Piano · ${mm(a)} ${ym.slice(0, 4)}`, h: OSPITE && !plan.length ? T2('Settimana libera.', 'Nessuna seduta in programma.') : fa >= plan.length ? T2('Settimana chiusa.', 'Tutto fatto.') : `${N(fa)} su ${plan.length}. <span>Domani ${esc(pTit(dAdd(t, 1)).toLowerCase() || 'riposo')}.</span>`, sub: [`Settimana ${progWeek(t)}`, sca && `Scarico dal ${dS(sca)}`, OSPITE ? (t < PROF.inizio ? `Si parte ${dG(PROF.inizio)}` : '') : 'Nuovo test a fine mese'],
       side: `<button class="chip" data-act="mese" data-v="${dAdd(a, -3).slice(0, 7)}" aria-label="Mese prima">←</button><button class="chip" data-act="mese" data-v="${t.slice(0, 7)}" aria-pressed="${ym === t.slice(0, 7)}">Questo mese</button><button class="chip" data-act="mese" data-v="${en}" aria-label="Mese dopo">→</button>`,
       cards: [
-        card('c9 tall', `${mm(a)} ${ym.slice(0, 4)}`, 'Previsto e fatto', `<div class="cal">${['lun', 'mar', 'mer', 'gio', 'ven', 'sab', 'dom'].map(x => `<p>${x}</p>`).join('')}${range(s, n).map(d => { const p = S.piano[d], ok = fatto(d), miss = d < t && !ok; return `<button class="dy ${d.slice(0, 7) !== ym ? 'out' : ''} ${d === t ? 'now' : ''}" data-act="seduta" data-v="${d}" ${tipA(`<b>${dG(d)}</b>${p ? esc(pTit(d)) + (p.tipo === 'rest' ? '' : ok ? '<br>Fatto' + (A.min[d] ? ', ' + A.min[d] + ' min' : '') : d < t ? '<br>Non fatto' : '<br>Previsto') : 'Fuori dal piano'}`)}><span>${dd(d)}${ok ? '<i class="ok"></i>' : ''}</span>${p ? tag(d, miss) + `<em>${p.tipo === 'rest' ? '' : esc(p.tipo === 'run' ? (p.lungo ? 'Lungo ' : p.test ? 'Soglia ' : 'Facile ') + p.min + "'" : p.titolo)}</em>` : ''}</button>`; }).join('')}</div>`),
+        card('c9 tall', `${mm(a)} ${ym.slice(0, 4)}`, 'Previsto e fatto', `<div class="cal">${['lun', 'mar', 'mer', 'gio', 'ven', 'sab', 'dom'].map(x => `<p>${x}</p>`).join('')}${range(s, n).map(d => { const p = S.piano[d], ok = fatto(d), miss = d < t && !ok; return `<button class="dy ${d.slice(0, 7) !== ym ? 'out' : ''} ${d === t ? 'now' : ''}" data-act="seduta" data-v="${d}" ${tipA(`<b>${dG(d)}</b>${p ? esc(pTit(d)) + (p.tipo === 'rest' ? '' : ok ? '<br>Fatto' + (A.min[d] ? ', ' + A.min[d] + ' min' : '') : d < t ? '<br>Non fatto' : '<br>Previsto') : 'Fuori dal piano'}`)}><span>${dd(d)}${ok ? '<i class="ok"></i>' : ''}</span>${(!p || p.tipo === 'rest') && jjDi(d).length ? '<span class="tag" style="--c:var(--ye)">BJJ</span>' : ''}${p ? tag(d, miss) + `<em>${p.tipo === 'rest' ? '' : esc(p.tipo === 'run' ? (p.lungo ? 'Lungo ' : p.test ? 'Soglia ' : 'Facile ') + p.min + "'" : p.titolo)}</em>` : ''}</button>`; }).join('')}</div>`),
         card('c3', 'Questa settimana', `${fa} di ${plan.length}`, `<div class="big">${N(settOre(t), 1)}<small>ore fatte</small></div><div class="mc" style="margin-top:8px"><u><s style="--w:${fa / (plan.length || 1) * 100}%;--c:var(--mint)"></s></u></div><p class="cap">Mancano: ${plan.filter(d => !fatto(d) && d >= t).map(d => GG[dow(d)].toLowerCase()).join(', ') || 'nessuna seduta'}.</p>`),
         card('c3', 'In arrivo', '5 giorni', nx.map(d => `<button class="li" data-act="seduta" data-v="${d}" style="padding:8px 0"><span style="width:34px;font-size:13px;font-weight:700;color:var(--mut)">${GG[dow(d)].slice(0, 3)}</span><div><b style="font-size:14.5px">${esc(pTit(d))}</b></div></button>`).join(''))
       ] };
@@ -244,7 +246,7 @@ const V = {
     return { eye: `${y} · il tuo anno`, h: `${N(se.length)} sedute. <span>${N(gd.length)} ${OSPITE && gd.length === 1 ? 'giorno' : 'giorni'} in movimento.</span>`, sub: [`${nf(sum(se.map(x => x.min)) / 60)} ore`, `${nf(sum(run.map(x => x.km)))} km di corsa`, bi.length && `${nf(sum(bi.map(x => x.km)))} km in bici`],
       side: ys.map(q => `<button class="chip" data-act="anno" data-v="${q}" aria-pressed="${q === y}">${q}</button>`).join(''),
       cards: [
-        card('c9', 'Ogni giorno di allenamento', 'Minuti', `<div class="hmw" id="hm"><div class="hm">${Array.from({ length: n / 7 }, (_, c) => { const w = dAdd(s, c * 7), f = range(w, 7).find(d => dd(d) === 1 && d.slice(0, 4) === y); return `<span>${f ? up1(mm(f).slice(0, 3)) : ''}</span>` + range(w, 7).map(d => d.slice(0, 4) !== y ? '<b></b>' : A.min[d] ? `<i data-l style="--l:${Math.min(100, 30 + A.min[d] * .7)};--i:${c}" ${tipA(`<b>${dG(d)}</b>${A.min[d]} minuti`)}></i>` : '<i></i>').join(''); }).join('')}</div></div><div class="ft dot">${OSPITE ? 'Allenamenti registrati con l\'orologio.' : 'Fino al 22 novembre da Strava, poi da Garmin.'}</div>`),
+        card('c9', 'Ogni giorno di allenamento', 'Minuti', `<div class="hmw" id="hm"><div class="hm">${Array.from({ length: n / 7 }, (_, c) => { const w = dAdd(s, c * 7), f = range(w, 7).find(d => dd(d) === 1 && d.slice(0, 4) === y); return `<span>${f ? up1(mm(f).slice(0, 3)) : ''}</span>` + range(w, 7).map(d => d.slice(0, 4) !== y ? '<b></b>' : A.min[d] ? `<i data-l style="--l:${Math.min(100, 30 + A.min[d] * .7)};--i:${c}" ${tipA(`<b>${dG(d)}</b>${A.min[d]} minuti`)}></i>` : '<i></i>').join(''); }).join('')}</div></div><div class="ft dot">${OSPITE ? jjOn() ? 'Dall\'orologio, più il jiu-jitsu segnato a mano.' : 'Allenamenti registrati con l\'orologio.' : 'Fino al 22 novembre da Strava, poi da Garmin.'}</div>`),
         card('c3', OSPITE ? 'Migliori passi' : 'Record', y, P.length ? `<div class="fill">${P.map(r => `<div style="margin-top:10px"><div class="big">${hms(r.s)}</div><div class="cap"><b style="color:#fff">${esc(r.n)}</b> · ${dS(r.d)} · ${pace(r.s / parseFloat(r.n))}/km</div></div>`).join('')}</div>` : `<p class="cap">${OSPITE ? 'Compaiono con la prima corsa di almeno 3 km.' : 'Nessun record per questo anno.'}</p>`),
         card('c6', 'Ore al mese', OSPITE && !se.length ? '' : `Picco ${mm(y + '-' + p2(best + 1) + '-01')}, ${nf(mo[best])} h`, bars(mo.map((v, i) => ({ v, l: MM[i][0].toUpperCase(), tip: `<b>${up1(MM[i])}</b>${nf(v, 1)} ore` })), '--cy')),
         card('c3', 'Per sport', 'Ore', Object.entries(sp).sort((p, q) => q[1] - p[1]).map(([k, v], i) => mbar(SP[k][0], v, Math.max(...Object.values(sp)), nf(v) + ' h', SP[k][1], i)).join('')),
@@ -326,7 +328,7 @@ function rail() {
   if (b.offsetWidth) { i.style.width = b.offsetWidth + 'px'; i.style.height = b.offsetHeight + 'px'; i.style.transform = `translate(${b.offsetLeft}px,${b.offsetTop}px)`; }
 }
 function selMu() { document.querySelectorAll('.fig .mu').forEach(g => g.classList.toggle('sel', g.dataset.mu === ui.mu)); }
-function go(t) { closeSheet(); if (OSPITE && !aperta(t)) t = PROF && ui.modo === 'atleta' ? 'oggi' : 'home'; if (!V[t]) t = ui.modo === 'atleta' ? 'oggi' : 'home'; ui.modo = modoDi(t); const same = t === ui.tab; ui.tab = t; if (!same) ui.day = ui.mese = null; try { history.replaceState(null, '', '#' + t); } catch (e) { } window.scrollTo(0, 0); render(true); }
+function go(t) { closeSheet(); if (OSPITE && !aperta(t)) t = PROF && ui.modo === 'atleta' ? 'oggi' : 'home'; if (!V[t] && !(OSPITE && VG[t])) t = ui.modo === 'atleta' ? 'oggi' : 'home'; ui.modo = modoDi(t); const same = t === ui.tab; ui.tab = t; if (!same) ui.day = ui.mese = null; try { history.replaceState(null, '', '#' + t); } catch (e) { } window.scrollTo(0, 0); render(true); }
 function cambiaModo(m) { if (m === ui.modo) { closeSheet(); return; } ls('modo', m); go((OSPITE ? PONTEG : PONTE)[ui.tab] || 'andamenti'); }
 
 /* ============================================================ pannello */
@@ -403,17 +405,17 @@ document.addEventListener('click', e => {
 });
 addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); hideTip(); } });
 addEventListener('resize', () => { rail(); dipingi(); });
-addEventListener('hashchange', () => { const t = location.hash.slice(1); if (V[t] && t !== ui.tab) go(t); });
+addEventListener('hashchange', () => { const t = location.hash.slice(1); if ((V[t] || VG[t]) && t !== ui.tab) go(t); });
 
 /* ============================================================ avvio */
 let busy = false;
-const ricalcola = () => { ui.err = null; S = build(); calc(); ui.ready = true; if (OSPITE) { if (!aperta(ui.tab) || ui.tab === 'oggi' && !ls('modo') && !location.hash) ui.tab = PROF && ls('modo') === 'atleta' ? 'oggi' : 'home'; ui.modo = modoDi(ui.tab); } };
+const ricalcola = () => { ui.err = null; S = build(); calc(); ui.ready = true; if (OSPITE) { if (!aperta(ui.tab) || ui.tab === 'oggi' && !ls('modo') && !location.hash) ui.tab = PROF && ls('modo') === 'atleta' ? 'oggi' : 'home'; ui.modo = modoDi(ui.tab); } else if (!V[ui.tab]) { ui.tab = 'home'; ui.modo = 'standard'; } };
 async function load(man) {
   if (busy || !acceso) return; busy = true; const first = !ui.ready; if (first) { ui.err = null; render(false); }
   try { await loadPayload(); ricalcola(); } catch (e) { console.error(e); ui.err = errText(e); if (!first && man) toast(ui.err); }
   busy = false; if (first || !document.body.classList.contains('open')) render(first || man);
 }
-{ const t = location.hash.slice(1); if (V[t]) { ui.tab = t; ui.modo = modoDi(t); } else ui.tab = ui.modo === 'atleta' ? 'oggi' : 'home'; }
+{ const t = location.hash.slice(1); if (V[t] || VG[t]) { ui.tab = t; ui.modo = modoDi(t); } else ui.tab = ui.modo === 'atleta' ? 'oggi' : 'home'; }
 if (daCache()) ricalcola();
 render(ui.ready);
 entra();

@@ -3,7 +3,8 @@
    Corsa e Mezza hanno una versione loro: qui non ci sono zone, cadenza, storico Strava e fasi di gara. */
 const NAVG = [['oggi', 'Oggi', 1], ['forza', 'Forza', 1], ['corsa', 'Corsa', 1], ['cibo', 'Cibo', 1], ['piano', 'Piano', 1], ['attivita', 'Attività'], ['mezza', 'Mezza'], ['anno', 'Anno']];
 const PONTEG = { home: 'oggi', scheda: 'forza', andamenti: 'corsa', oggi: 'home', forza: 'scheda', piano: 'scheda', attivita: 'home' };
-const aperta = t => !!VS[t] || !!PROF && NAVG.some(n => n[0] === t);
+const navG = () => jjOn() ? NAVG.concat([['lotta', 'Jiu-jitsu']]) : NAVG;
+const aperta = t => !!VS[t] || !!PROF && navG().some(n => n[0] === t);
 const MZ = 21.0975, km1 = s => `${pace(s)}/km`;
 const vuoto = (eye, t, s, testo) => ({ eye, h: T2(t, s), sub: [], cards: [card('c12', 'Ancora vuoto', '', `<p>${testo}</p>${X.st.salute ? '' : '<button class="btn2" style="margin-top:14px" data-act="colleg">Collegamenti</button>'}`)] });
 const riga = (a, b, nota) => `<div class="li"><div><b>${a}</b>${nota ? `<small>${nota}</small>` : ''}</div><div class="r"><b style="font-size:19px;font-weight:400">${b}</b></div></div>`;
@@ -15,7 +16,7 @@ const campoG = (v, mn) => { const f = v.filter(x => x != null); if (!f.length) r
 /* sedute della settimana scelta, fatte su previste */
 function anSett(d) {
   const w = range(lunedi(d), 7).filter(x => S.piano[x] && S.piano[x].tipo !== 'rest' && !S.piano[x].libera), f = w.filter(fatto).length, r = w.filter(x => S.piano[x].tipo === 'run').length;
-  return card('half an', 'Settimana', '', ring(w.length ? f / w.length * 100 : 0, '--li', `<b>${w.length ? N(f) : '–'}</b><em>${w.length ? 'di ' + w.length : 'libera'}</em>`) + `<div class="anl">${w.length ? `<span>${w.length - r} pesi</span><span>${r} ${r === 1 ? 'corsa' : 'corse'}</span>` : '<span>Nessuna seduta</span>'}</div>`, { act: 'tab', v: 'piano' });
+  return card('half an', 'Settimana', '', ring(w.length ? f / w.length * 100 : 0, '--li', `<b>${w.length ? N(f) : '–'}</b><em>${w.length ? 'di ' + w.length : 'libera'}</em>`) + `<div class="anl">${w.length ? `<span>${w.length - r} di pesi</span><span>${r} ${r === 1 ? 'corsa' : 'corse'}</span>` : '<span>Nessuna seduta</span>'}</div>`, { act: 'tab', v: 'piano' });
 }
 const attesoTxt = a => { const r = S.obiettivi.ritmo_kg_sett; return r ? `Attesi ${nf(a, 1)} kg per la ${r < 0 ? 'definizione' : 'massa'}.` : `Obiettivo: restare intorno a ${nf(a, 1)}.`; };
 function mezzaOggi() {

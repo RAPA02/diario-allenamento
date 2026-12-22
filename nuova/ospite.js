@@ -61,7 +61,7 @@ function docDi(d) {
 const conDoc = (d, x) => { const o = { ...x }; if ((L.OVR[d] || {}).libera) o.libera = true; return { doc: o }; };
 const futuri = d => range(lunedi(d), 7).filter(x => x >= S.oggi && S.piano[x]);
 const nomeG = d => `${GG[dow(d)]} ${dd(d)}`;
-const rapide = d => OSPITE ? card('c12', 'Cambia qualcosa', '', `<div class="rap"><button class="btn2" data-act="sposta" data-v="${d}">Sposta</button><button class="btn2" data-act="riposo" data-v="${d}">Riposo</button><button class="btn2" data-act="kcal">Calorie</button></div>`) : '';
+const rapide = d => OSPITE ? card('c12', 'Cambia qualcosa', '', `<div class="rap"><button class="btn2" data-act="sposta" data-v="${d}">Sposta</button><button class="btn2" data-act="riposo" data-v="${d}">Riposo</button><button class="btn2" data-act="kcal">Calorie</button></div>${jjTasto(d)}`) + jjGiorno(d) : '';
 function spostaS(d) {
   const p = S.piano[d], cambiati = futuri(d).filter(x => (L.OVR[x] || {}).tipo), torna = cambiati.length ? `<button class="btn2" style="width:100%;margin-top:14px" data-act="ripr" data-v="${d}">Torna al programma della settimana</button>` : '';
   if (d < S.oggi || fattoG(d)) return openSheet(`<h2>Sposta</h2><p style="margin-top:8px">${d < S.oggi ? 'Questo giorno è passato: scegline uno da oggi in poi.' : 'Questa seduta è già iniziata, quindi resta qui.'}</p>`);
@@ -120,6 +120,7 @@ async function collega(cosa) {
 /* al ritorno da FatSecret o Health Auto Export il pannello aperto si aggiorna */
 document.addEventListener('visibilitychange', () => { if (!document.hidden && OSPITE && document.body.classList.contains('open') && document.querySelector('#sheet .cl') && !col.w) load(false).then(() => collega('')); });
 function ospiteAzione(a, v, b) {
+  if (jjAzione(a, v)) return true;
   if (a === 'ob') { const k = b.dataset.k, x = JSON.parse(v), y = window.scrollY; ob.err = ''; if (b.dataset.m) ob.r[k] = ob.r[k].includes(x) ? ob.r[k].filter(q => q !== x) : ob.r[k].concat(x); else ob.r[k] = x; obSalva(); obRender(); window.scrollTo(0, y); }
   else if (a === 'ob+') { const e = PASSI[ob.i].ok ? PASSI[ob.i].ok() : ''; if (e) { ob.err = e; obRender(); return true; } ob.err = ''; if (ob.i === PASSI.length - 1) { obFine(); return true; } ob.i++; obSalva(); obRender(); window.scrollTo(0, 0); }
   else if (a === 'ob-') { ob.err = ''; if (!ob.i) { ob.on = false; ob.r = null; try { localStorage.removeItem('vetro-bozza'); } catch (e) { } document.body.classList.remove('onb'); render(false); } else { ob.i--; obSalva(); obRender(); } window.scrollTo(0, 0); }
