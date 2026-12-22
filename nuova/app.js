@@ -28,7 +28,7 @@ const nav = () => ui.modo === 'atleta' ? NAV : NAVS, modoDi = t => NAVS.some(n =
 const PONTE = { home: 'oggi', scheda: 'forza', andamenti: 'salute', oggi: 'home', forza: 'scheda', piano: 'scheda', attivita: 'scheda', fonti: 'home' };
 const SP = { corsa: ['Corsa', '--mint'], palestra: ['Palestra', '--vi'], bici: ['Bici', '--or'], cammino: ['Camminata', '--cy'], altro: ['Altro', '--pk'] };
 const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem('vetro-' + k); localStorage.setItem('vetro-' + k, v); } catch (e) { return null; } };
-const ui = { modo: ls('modo') || (matchMedia('(min-width:1080px)').matches ? 'atleta' : 'standard'), tab: 'oggi', sd: null, rg: 7, ed: null, arm: false, stile: ls('stile') || 'colore', sfondo: ls('sfondo') || 'sfumato', tinta: ls('tinta') || 'blu', gg: 28, mu: null, run: null, day: null, mese: null, anno: null, err: null, ready: false };
+const ui = { modo: ls('modo') || (matchMedia('(min-width:1080px)').matches ? 'atleta' : 'standard'), tab: 'oggi', sd: null, rg: 7, ed: null, arm: false, stile: ls('stile') || 'colore', sfondo: ls('sfondo') || 'sfumato', tinta: ls('tinta') || 'petrolio', gg: 28, mu: null, run: null, day: null, mese: null, anno: null, err: null, ready: false };
 let S = null, A = null, CH = [];
 
 /* ============================================================ calcoli */
