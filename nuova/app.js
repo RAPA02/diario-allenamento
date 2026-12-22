@@ -1,4 +1,4 @@
-/* Diario Vetro: interfaccia. Sola lettura, i dati arrivano da dati.js. */
+/* Diario Vetro: interfaccia. I dati arrivano da dati.js; la modalità Standard sta in standard.js, gli inserimenti di prova in prova.js. */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nf = (v, d = 0) => v == null || !isFinite(v) ? '–' : Number(v).toLocaleString('it-IT', { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: 'always' });
@@ -17,13 +17,17 @@ const I = {
   corsa: '<circle cx="14.500" cy="4.500" r="1.800"/><path d="m7 10 4-2.500 3 1.500 1.500 3H19M12.500 9l-2 5 3.500 2.500V21M10.500 14 8.500 17.500H5"/>', cibo: '<path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21v-7h-3V8c0-3 1.500-5 3-5z"/>',
   piano: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4M8 14h2M14 14h2"/>', mezza: '<path d="M6 21V4M6 5h11l-2.500 3.500L17 12H6"/>', anno: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 5H5c0 3 1 4.500 3 5M16 5h3c0 3-1 4.500-3 5M12 13v4M8.500 20h7M10 17h4"/>',
   fonti: '<rect x="7" y="7" width="10" height="10" rx="3"/><path d="m9 7 .6-3.500h4.800L15 7M9 17l.6 3.500h4.800L15 17M12 10v2.200l1.500 1"/>', altro: '<circle cx="6" cy="12" r="1.300"/><circle cx="12" cy="12" r="1.300"/><circle cx="18" cy="12" r="1.300"/>',
+  andamenti: '<path d="M5 20v-6M12 20V9M19 20V4"/>',
   bici: '<circle cx="6" cy="16" r="3.500"/><circle cx="18" cy="16" r="3.500"/><path d="m6 16 4-7h5l3 7M10 9l3 7H6M14 6h2"/>'
 };
 const ico = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
 const NAV = [['oggi', 'Oggi', 1], ['forza', 'Forza', 1], ['salute', 'Salute', 1], ['attivita', 'Attività'], ['corsa', 'Corsa', 1], ['cibo', 'Cibo', 1], ['piano', 'Piano'], ['mezza', 'Mezza'], ['anno', 'Anno'], ['fonti', 'Fonti']];
+const NAVS = [['home', 'Oggi', 1, 'oggi'], ['scheda', 'Scheda', 1, 'forza'], ['andamenti', 'Andamenti', 1, 'andamenti']];
+const nav = () => ui.modo === 'atleta' ? NAV : NAVS, modoDi = t => NAVS.some(n => n[0] === t) ? 'standard' : 'atleta';
+const PONTE = { home: 'oggi', scheda: 'forza', andamenti: 'salute', oggi: 'home', forza: 'scheda', piano: 'scheda', attivita: 'scheda', fonti: 'home' };
 const SP = { corsa: ['Corsa', '--mint'], palestra: ['Palestra', '--vi'], bici: ['Bici', '--or'], cammino: ['Camminata', '--cy'], altro: ['Altro', '--pk'] };
 const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem('vetro-' + k); localStorage.setItem('vetro-' + k, v); } catch (e) { return null; } };
-const ui = { tab: 'oggi', stile: ls('stile') || 'colore', gg: 28, mu: null, run: null, day: null, mese: null, anno: null, err: null, ready: false };
+const ui = { modo: ls('modo') || (matchMedia('(min-width:1080px)').matches ? 'atleta' : 'standard'), tab: 'oggi', sd: null, rg: 7, ed: null, arm: false, stile: ls('stile') || 'colore', gg: 28, mu: null, run: null, day: null, mese: null, anno: null, err: null, ready: false };
 let S = null, A = null, CH = [];
 
 /* ============================================================ calcoli */
@@ -34,7 +38,7 @@ function calc() {
     .concat(W.map(w => ({ id: w.id, d: w.s.slice(0, 10), ora: w.s.slice(11), t: gType(w.n), min: Math.round(w.du / 60), s: w.du, km: gType(w.n) === 'palestra' ? null : w.km, fc: numv(w.fc), kcal: numv(w.kcal), x: X.act[w.id], src: 'Garmin' })));
   a.min = {}; a.acts.forEach(x => { if (x.t !== 'cammino') a.min[x.d] = (a.min[x.d] || 0) + x.min; });
   a.runs = a.acts.filter(x => x.t === 'corsa' && x.km > 1).map(x => ({ ...x, s: x.s || x.min * 60 })).map(x => ({ ...x, p: x.s / x.km }));
-  a.gym = S.S.palestra.filter(x => !x.saltato && x.serie.length).sort((p, q) => p.data < q.data ? -1 : 1);
+  a.gym = S.S.palestra.filter(x => !x.saltato && x.serie.length && x.data <= t).sort((p, q) => p.data < q.data ? -1 : 1);
   a.gymD = [...new Set(a.gym.map(x => x.data))];
   a.vol = x => sum(x.serie.map(s => (s.rip || 0) * (s.kg || 0))) * (thumb(x.esercizio) ? 2 : 1);
   a.food = d => { const g = m[d]; return g && g.fkcal > 0 ? { k: g.fkcal, p: g.fp || 0, c: g.fc || 0, g: g.fg || 0 } : null; };
@@ -238,18 +242,22 @@ const V = {
   }
 };
 
+Object.assign(V, VS);
+
 /* ============================================================ disegno */
 let animT = 0;
+const modoSeg = c => `<div class="modo ${c}" role="group" aria-label="Modalità">${['standard', 'atleta'].map(m => `<button data-act="modo" data-v="${m}" aria-pressed="${ui.modo === m}">${up1(m)}</button>`).join('')}</div>`;
 function render(anim) {
   const app = $('#app'); CH = []; hideTip();
   document.documentElement.dataset.stile = ui.stile;
-  const styles = `<div id="styles" class="side">${['vetro', 'colore', 'calmo'].map(s => `<button class="chip" data-act="stile" data-v="${s}" aria-pressed="${ui.stile === s}">${up1(s)}</button>`).join('')}</div>`;
+  document.documentElement.dataset.modo = ui.modo;
+  const styles = `<div class="ctl">${modoSeg(ui.tab === 'oggi' || ui.tab === 'home' ? '' : 'nh')}<div id="styles">${['vetro', 'colore', 'calmo'].map(s => `<button class="chip" data-act="stile" data-v="${s}" aria-pressed="${ui.stile === s}">${up1(s)}</button>`).join('')}</div></div>`;
   if (!ui.ready) {
-    app.innerHTML = `<header class="hd"><p class="eye">Diario</p>${styles}<h1>${ui.err ? T2('Dati', 'non raggiunti.') : T2('Un attimo.', 'Leggo i tuoi dati.')}</h1></header>` + (ui.err ? `<div class="grid">${card('c5', 'Collegamento', '', `<p style="margin-bottom:16px">${esc(ui.err)}</p><button class="btn" data-act="sync">Riprova</button>`)}</div>` : `<div class="grid">${['c3 tall', 'c3', 'c3', 'c3', 'c3', 'c3', 'c3'].map(c => `<div class="card ${c} sk"></div>`).join('')}</div>`);
+    app.innerHTML = `<header class="hd">${styles}<p class="eye">Diario</p><h1>${ui.err ? T2('Dati', 'non raggiunti.') : T2('Un attimo.', 'Leggo i tuoi dati.')}</h1></header>` + (ui.err ? `<div class="grid">${card('c5', 'Collegamento', '', `<p style="margin-bottom:16px">${esc(ui.err)}</p><button class="btn" data-act="sync">Riprova</button>`)}</div>` : `<div class="grid">${['c3 tall', 'c3', 'c3', 'c3', 'c3', 'c3', 'c3'].map(c => `<div class="card ${c} sk"></div>`).join('')}</div>`);
     rail(); return;
   }
   let v; try { v = V[ui.tab](); } catch (e) { console.error(e); v = { eye: '', h: T2('Sezione', 'non disponibile.'), sub: [], cards: [card('c5', 'Mancano dei dati', '', '<p>Questa sezione non ha ancora dati sufficienti. Le altre funzionano.</p>')] }; }
-  app.innerHTML = `<header class="hd"><p class="eye">${v.eye}</p>${styles}<h1>${v.h}</h1><div class="sub">${v.sub.filter(Boolean).map(s => `<span>${s}</span>`).join('')}</div>${v.side ? `<div class="side">${v.side}</div>` : ''}</header><div class="grid ${v.cls || ''}">${v.cards.join('')}</div>`;
+  app.innerHTML = `<header class="hd">${styles}<p class="eye">${v.eye}</p><h1>${v.h}</h1><div class="sub">${v.sub.filter(Boolean).map(s => `<span>${s}</span>`).join('')}</div>${v.side ? `<div class="side">${v.side}</div>` : ''}</header><div class="grid ${v.cls || ''}">${v.cards.join('')}</div>`;
   app.querySelectorAll('.card').forEach((c, i) => c.style.setProperty('--dl', (.12 + i * .11).toFixed(2) + 's'));
   app.classList.toggle('anim', !!anim); clearTimeout(animT); if (anim) { count(app); animT = setTimeout(() => app.classList.remove('anim'), 3600); }
   const h = $('#hm'); if (h) h.scrollLeft = h.scrollWidth; const tl = app.querySelector('.wk7 .now'); if (tl) tl.parentNode.scrollLeft = Math.max(0, tl.offsetLeft - 60);
@@ -262,8 +270,8 @@ function count(root) {
   (function f(t) { let live = false; els.forEach(x => { if (!x.e.isConnected) return; const p = Math.max(0, Math.min(1, (t - t0 - x.dl) / 1300)), q = 1 - Math.pow(1 - p, 4); x.e.textContent = fmtN(p >= 1 ? x.v : x.v * (.55 + .45 * q), x.d, x.k); if (p < 1) live = true; }); if (live) requestAnimationFrame(f); })(t0);
 }
 function rail() {
-  const r = $('#rail'), alt = NAV.find(n => n[0] === ui.tab && !n[2]);
-  if (!r.firstChild) r.innerHTML = `<i id="ind"></i><span class="badge" aria-hidden="true">R</span>` + NAV.map(n => `<button class="${n[2] ? '' : 'd'}" data-act="tab" data-v="${n[0]}" aria-label="${n[1]}">${ico(n[0])}<span class="m">${n[1]}</span></button>`).join('') + `<button class="m" id="more" data-act="altro" aria-label="Altre sezioni"></button><i class="led"></i>`;
+  const r = $('#rail'), alt = nav().find(n => n[0] === ui.tab && !n[2]);
+  if (r.dataset.m !== ui.modo) r.dataset.m = ui.modo, r.innerHTML = `<i id="ind"></i><span class="badge" aria-hidden="true">R</span>` + nav().map(n => `<button class="${n[2] ? '' : 'd'}" data-act="tab" data-v="${n[0]}" aria-label="${n[1]}">${ico(n[3] || n[0])}<span class="m">${n[1]}</span></button>`).join('') + `<button class="m" id="more" data-act="altro" aria-label="Altre sezioni"></button><i class="led"></i>`;
   $('#more').innerHTML = `${ico(alt ? alt[0] : 'altro')}<span>${alt ? alt[1] : 'Altro'}</span>`;
   r.querySelectorAll('[data-act=tab]').forEach(b => b.dataset.v === ui.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   r.querySelector('.led').classList.toggle('err', !!ui.err);
@@ -271,21 +279,22 @@ function rail() {
   if (b.offsetWidth) { i.style.width = b.offsetWidth + 'px'; i.style.height = b.offsetHeight + 'px'; i.style.transform = `translate(${b.offsetLeft}px,${b.offsetTop}px)`; }
 }
 function selMu() { document.querySelectorAll('.fig .mu').forEach(g => g.classList.toggle('sel', g.dataset.mu === ui.mu)); }
-function go(t) { closeSheet(); if (!V[t]) t = 'oggi'; const same = t === ui.tab; ui.tab = t; if (!same) ui.day = ui.mese = null; try { history.replaceState(null, '', '#' + t); } catch (e) { } window.scrollTo(0, 0); render(true); }
+function go(t) { closeSheet(); if (!V[t]) t = ui.modo === 'atleta' ? 'oggi' : 'home'; ui.modo = modoDi(t); const same = t === ui.tab; ui.tab = t; if (!same) ui.day = ui.mese = null; try { history.replaceState(null, '', '#' + t); } catch (e) { } window.scrollTo(0, 0); render(true); }
+function cambiaModo(m) { if (m === ui.modo) { closeSheet(); return; } ls('modo', m); go(PONTE[ui.tab] || 'andamenti'); }
 
 /* ============================================================ pannello */
 function openSheet(h) { const s = $('#sheet'); s.innerHTML = '<div class="grab"></div>' + h; s.scrollTop = 0; document.body.classList.add('open'); s.focus({ preventScroll: true }); }
 function closeSheet() { document.body.classList.remove('open'); }
 function menu() {
-  openSheet(`<h2>Sezioni</h2><div class="mn">${NAV.filter(n => !n[2]).map(n => `<button data-act="tab" data-v="${n[0]}" ${n[0] === ui.tab ? 'aria-current="page"' : ''}>${ico(n[0])}${n[1]}</button>`).join('')}<button data-act="sync"><svg class="i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.300 6M20 5v6h-6"/></svg>Aggiorna</button></div><h2 style="font-size:19px">Aspetto</h2><div class="side" style="margin:8px 0 14px">${['vetro', 'colore', 'calmo'].map(s => `<button class="chip" data-act="stile" data-v="${s}" aria-pressed="${ui.stile === s}">${up1(s)}</button>`).join('')}</div><p class="cap">Foto: Eduardo Battaglia, CC BY-SA 2.0, colori modificati.</p>`);
+  openSheet(`<h2>Modalità</h2>${modoSeg('')}<p class="cap" style="margin:8px 0 16px">Standard per la giornata e la scheda. Atleta con tutti i dati e le analisi.</p>${ui.modo === 'atleta' ? '<h2 style="font-size:19px">Sezioni</h2>' : ''}<div class="mn">${nav().filter(n => !n[2]).map(n => `<button data-act="tab" data-v="${n[0]}" ${n[0] === ui.tab ? 'aria-current="page"' : ''}>${ico(n[0])}${n[1]}</button>`).join('')}<button data-act="sync"><svg class="i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.300 6M20 5v6h-6"/></svg>Aggiorna dati</button></div><h2 style="font-size:19px">Aspetto</h2><div class="side" style="margin:8px 0 14px">${['vetro', 'colore', 'calmo'].map(s => `<button class="chip" data-act="stile" data-v="${s}" aria-pressed="${ui.stile === s}">${up1(s)}</button>`).join('')}</div><p class="cap">Foto: Eduardo Battaglia, CC BY-SA 2.0, colori modificati.</p>`);
 }
 function seduta(d) {
   const p = S.piano[d], g = S.S.palestra.filter(x => x.data === d), r = A.runs.filter(x => x.d === d), w = A.acts.filter(x => x.d === d && x.t === 'palestra')[0]; let h = `<p class="eye">${GG[dow(d)]} ${dd(d)} ${mm(d)}</p><h2>${esc(p ? pTit(d) : 'Fuori dal piano')}</h2>`;
   if (p && p.nota) h += `<p class="cap" style="margin:4px 0 8px">${esc(p.nota)}</p>`; if (p && p.modifiche) h += `<p class="cap">${esc(p.modifiche)}</p>`;
   if (w) h += `<div class="tri row" style="margin:12px 0;display:grid"><div>Durata<b>${w.min} min</b></div><div>Battito<b>${nf(w.fc)}</b></div><div>Calorie<b>${nf(w.kcal)}</b></div></div>`;
   if (p && p.tipo === 'gym') { const E = S.schede[d].esercizi;
-    h += E.map(e => { const x = g.find(q => q.esercizio === e.nome), s = suggestV1(e._v1, d); return `<div class="li" style="align-items:flex-start"><div><b>${esc(e.nome)}</b><small>${x ? (x.saltato ? 'Saltato' : esc(serieTxt(x.serie)) + (x.rpe ? ' · RPE ' + x.rpe : '')) : esc(s.why)}</small><div class="sets" style="--c:var(${s.up && !x ? '--li' : '--vi'})">${(x && !x.saltato ? x.serie : Array(s.n).fill(0)).map(() => `<i class="${x ? '' : 'o'}"></i>`).join('')}</div></div><div class="r"><b style="font-size:21px;font-weight:400">${(k => k ? kgf(k) + ' kg' : 'Libero')(x && x.serie.length ? Math.max(...x.serie.map(q => q.kg || 0)) : s.kg || 0)}</b><small>${x ? (x.saltato ? '' : 'fatto') : `${s.n} × ${s.rip}${s.up ? ', sali' : ''}`}</small></div></div>`; }).join('');
-    h += '<p class="cap" style="margin-top:12px">In questa prova la scheda si consulta soltanto. Le serie si segnano nel Diario attuale e qui compaiono da sole.</p>'; }
+    h += E.map(e => { const x = g.find(q => q.esercizio === e.nome), s = suggestV1(e._v1, d); return `<button class="li" data-act="ex" data-v="${d}|${E.indexOf(e)}" style="align-items:flex-start"><div><b>${esc(e.nome)}</b><small>${x ? (x.saltato ? 'Saltato' : esc(serieTxt(x.serie)) + (x.rpe ? ' · RPE ' + x.rpe : '')) : esc(s.why)}</small><div class="sets" style="--c:var(${s.up && !x ? '--li' : '--vi'})">${(x && !x.saltato ? x.serie : Array(s.n).fill(0)).map(() => `<i class="${x ? '' : 'o'}"></i>`).join('')}</div></div><div class="r"><b style="font-size:21px;font-weight:400">${(k => k ? kgf(k) + ' kg' : 'Libero')(x && x.serie.length ? Math.max(...x.serie.map(q => q.kg || 0)) : s.kg || 0)}</b><small>${x ? (x.saltato ? '' : 'fatto') : `${s.n} × ${s.rip}${s.up ? ', sali' : ''}`}</small></div></button>`; }).join('');
+    h += '<p class="cap" style="margin-top:12px">Tocca un esercizio per segnare le serie. È un\'area di prova: il Diario che usi ora non cambia.</p>'; }
   else if (r.length) h += r.map(q => `<div class="tri row" style="margin:12px 0;display:grid"><div>Distanza<b>${nf(q.km, 2)} km</b></div><div>Passo<b>${pace(q.p)}/km</b></div><div>Battito<b>${nf(q.fc)}</b></div></div>`).join('');
   else if (p && p.tipo === 'run') h += `<p style="margin-top:8px">${p.test ? '' : `Tetto ${S.obiettivi.fc_facile} battiti: devi riuscire a parlare in frasi intere.`} ${d < S.oggi ? 'Non risulta corsa.' : ''}</p>`;
   else if (!w) h += '<p style="margin-top:8px">Recupero: cammina, dormi, resta sulle proteine.</p>';
@@ -311,7 +320,7 @@ document.addEventListener('click', e => {
   const mu = e.target.closest('[data-mu]'); if (mu) { ui.mu = ui.mu === mu.dataset.mu ? null : mu.dataset.mu; render(false); return; }
   if (e.target.id === 'scrim' || e.target.closest('.grab')) { closeSheet(); return; }
   const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act, v = b.dataset.v;
-  if (a === 'tab') go(v); else if (a === 'altro') menu(); else if (a === 'seduta') { hideTip(); seduta(v); }
+  if (a === 'modo') cambiaModo(v); else if (ui.ready && azione(a, v) !== false) return; else if (a === 'tab') go(v); else if (a === 'altro') menu(); else if (a === 'seduta') { hideTip(); seduta(v); }
   else if (a === 'run') { ui.run = v; if (ui.tab !== 'corsa') go('corsa'); else render(true); }
   else if (a === 'gg') { ui.gg = +v; render(true); } else if (a === 'day') { ui.day = v; render(true); } else if (a === 'mese') { ui.mese = v; render(true); } else if (a === 'anno') { ui.anno = v; render(true); }
   else if (a === 'stile') { ui.stile = v; ls('stile', v); render(false); document.querySelectorAll('#sheet [data-act=stile]').forEach(q => q.setAttribute('aria-pressed', q.dataset.v === v)); }
@@ -325,11 +334,12 @@ addEventListener('hashchange', () => { const t = location.hash.slice(1); if (V[t
 let busy = false;
 async function load(man) {
   if (busy) return; busy = true; const first = !ui.ready; if (first) { ui.err = null; render(false); }
-  try { await loadPayload(man); ui.err = null; S = build(); calc(); ui.ready = true; } catch (e) { console.error(e); ui.err = errText(e && e.code); }
+  try { await loadPayload(man); applyProva(); ui.err = null; S = build(); calc(); ui.ready = true; } catch (e) { console.error(e); ui.err = errText(e && e.code); }
   busy = false; if (first || !document.body.classList.contains('open')) render(first || man);
 }
-{ const t = location.hash.slice(1); if (V[t]) ui.tab = t; }
+{ const t = location.hash.slice(1); if (V[t]) { ui.tab = t; ui.modo = modoDi(t); } else ui.tab = ui.modo === 'atleta' ? 'oggi' : 'home'; }
 render(false);
 loadPriv().then(() => { if (ui.ready) { calc(); render(false); } });
 load(false);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ui.ready) load(false); });
+loadProva().then(ok => { if (ok && ui.ready && Object.keys(PV.items).length) rifai(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ui.ready) { load(false); loadProva().then(ok => { if (ok && !busy && !document.body.classList.contains('open')) rifai(); }); } });

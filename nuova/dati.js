@@ -199,7 +199,7 @@ function applyDocs(rows) {
   rows.forEach(r => { const d = r.data || {};
     if (COLS.indexOf(r.col) >= 0) { if (typeof d.data === 'string') raw[r.col].push(Object.assign({}, d, { id: r.id })); }
     else if (r.col === 'piano') OVR[r.id] = d; else if (r.col === 'schede') SCH[r.id] = d; else if (r.col === 'impostazioni' && r.id === 'obiettivi') CFG = Object.assign({}, d); });
-  L.raw = raw; L.OVR = OVR; L.SCH = SCH; L.CFG = CFG; COLS.forEach(c => L.loaded[c] = 1);
+  L.raw = raw; L.base = { palestra: raw.palestra, OVR }; L.OVR = OVR; L.SCH = SCH; L.CFG = CFG; COLS.forEach(c => L.loaded[c] = 1);
 }
 /* X = dati che il Diario attuale non legge: zone FC, VO2max, singoli alimenti, curva Body Battery, storico Strava */
 const X = { act: {}, food: {}, day: {}, st: {}, priv: { attivita: [], record: [], tappe: [], fasi: [] } };
