@@ -32,18 +32,28 @@ const PASSI = [
   { h: () => T2('Il programma.', 'Scegline uno.'), c: () => { const r = obR(), L = Programmi.programmi(r); if (!L.some(p => p.id === ob.r.prog)) ob.r.prog = L[0].id;
       return L.map(p => { const s = Programmi.settimana(r, p.id), on = p.id === ob.r.prog; return `<section class="card c12 op" aria-current="${on}"><button data-act="ob" data-k="prog" data-v="${esc(JSON.stringify(p.id))}" aria-pressed="${on}"><span class="ch"><b>${p.nome}</b>${p.consigliato ? '<span class="pill">Consigliato</span>' : `<span class="pill">${p.n} giorni</span>`}</span><span class="cap">${p.d}</span>${sett7(s.giorni)}</button>${on ? `<details><summary>Vedi gli esercizi</summary>${GO.filter(d => s.schede[d]).map(d => `<h3>${GG[d]}, ${s.schede[d].titolo}</h3>${s.schede[d].esercizi.map(e => `<div class="oe"><span>${esc(e.nome)}</span><span>${e.serie} × ${e.rip_min}-${e.rip_max}</span></div>`).join('')}`).join('')}</details>` : ''}</section>`; }).join('')
       + '<p class="cap" style="grid-column:1/-1;padding:0 4px">I carichi li trovi tu alla prima seduta: parti leggero e chiudi con 2-3 ripetizioni in riserva. Poi l\'app ti dice quando salire. Ogni sesta settimana è di scarico.</p>'; } },
-  { h: () => T2('Tutto pronto.', 'Quando iniziamo?'), c: () => { const r = obR(), k = Programmi.calorie(r), s = Programmi.settimana(r, r.prog); return card('c12', Programmi.PROG[r.prog].nome, '', sett7(s.giorni) + `<div class="tri" style="margin-top:16px"><div>Calorie<b>${nf(k.kcal)}</b></div><div>Proteine<b>${nf(k.p)} g</b></div><div>Sedute<b>${Programmi.PROG[r.prog].n + r.corse}</b></div></div>`) + card('c12', '', '', dom('Parti', scelte('da', [['oggi', 'Oggi'], ['lunedi', 'Lunedì prossimo']], { cls: 'due' }))); }, vai: 'Crea il mio piano' }
+  { h: () => T2('Tutto pronto.', 'Quando iniziamo?'), c: () => { const r = obR(), k = Programmi.calorie(r), s = Programmi.settimana(r, r.prog); return card('c12', Programmi.PROG[r.prog].nome, '', sett7(s.giorni) + `<div class="tri" style="margin-top:16px"><div>Calorie<b>${nf(k.kcal)}</b></div><div>Proteine<b>${nf(k.p)} g</b></div><div>Sedute<b>${Programmi.PROG[r.prog].n + r.corse}</b></div></div>`) + card('c12', '', '', dom('Parti', scelte('da', [['oggi', 'Oggi'], ['lunedi', 'Lunedì prossimo', PROF ? 'Questa settimana resta com\'è' : '']], { cls: 'due' }))); }, vai: 'Crea il mio piano' }
 ];
 function obRender() {
   obBozza(); const p = PASSI[ob.i], n = PASSI.length - 1, app = $('#app'); vesti(); document.documentElement.dataset.modo = 'standard'; document.body.classList.add('onb');
   let corpo; try { corpo = p.c(); } catch (e) { console.error(e); ob.i = 1; obSalva(); return obRender(); }
   app.innerHTML = `<header class="hd"><div class="obp" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${ob.i}" aria-label="Avanzamento"><i style="width:${ob.i / n * 100}%"></i></div><p class="eye">${ob.i ? `${ob.i} di ${n}` : 'Diario Vetro'}</p><h1>${p.h()}</h1></header><div class="grid std obg">${corpo}</div><div class="obf"><p class="err" role="alert">${ob.err}</p>${ob.i || PROF ? `<button class="btn2" data-act="ob-">${ob.i ? 'Indietro' : 'Annulla'}</button>` : ''}<button class="btn" data-act="ob+">${p.vai || 'Avanti'}</button></div>`;
 }
+/* il programma nuovo parte lunedì: i giorni di questa settimana restano com'erano, con una copia delle loro schede */
+function congela(t) {
+  const m = mon(t), l = [], fatte = {};
+  range(m, 7).filter(d => d >= PROF.inizio || (L.OVR[d] || {}).tipo).forEach(d => {
+    const x = docDi(d);
+    if (x.tipo === 'gym' && L.SCH[x.scheda] && !x.scheda.includes('-')) { const id = x.scheda + '-' + m; if (!fatte[id]) l.push(['schede/' + id, L.SCH[x.scheda]]); fatte[id] = 1; x.scheda = id; }
+    l.push(['piano/' + d, conDoc(d, x)]);
+  });
+  return l;
+}
 async function obFine() {
-  const r = obR(), k = Programmi.calorie(r), s = Programmi.settimana(r, r.prog), t = todayL(), inizio = r.da === 'oggi' ? t : dAdd(mon(t), 7), l = [];
+  const r = obR(), k = Programmi.calorie(r), s = Programmi.settimana(r, r.prog), t = todayL(), dal = r.da === 'oggi' ? t : dAdd(mon(t), 7), fermi = dal > t && PROF && PROF.inizio < dal ? congela(t) : [], inizio = fermi.length ? PROF.inizio : dal, l = [...fermi];
   GO.forEach(d => { if (s.schede[d]) l.push(['schede/' + d, s.schede[d]]); else if (L.SCH[d]) l.push(['schede/' + d, null]); });
   /* rifacendo le domande, gli spostamenti già fatti per i giorni futuri non valgono più */
-  Object.keys(L.OVR).filter(d => d >= t && L.OVR[d].tipo).forEach(d => l.push(['piano/' + d, { doc: L.OVR[d].libera ? { libera: true } : null }]));
+  Object.keys(L.OVR).filter(d => d >= dal && L.OVR[d].tipo).forEach(d => l.push(['piano/' + d, { doc: L.OVR[d].libera ? { libera: true } : null }]));
   l.push(['impostazioni/settimana', { giorni: s.giorni, programma: r.prog }], ['peso/' + t, { data: t, kg: r.peso, fonte: 'app', creato: new Date().toISOString() }],
     ['impostazioni/obiettivi', { kcal: k.kcal, kcal_base: k.kcal, kcal_corsa: k.kcal_corsa, p: k.p, c: k.c, g: k.g, ritmo: k.ritmo, peso_start: r.peso, data_start: inizio, ...(L.CFG.mezza_obiettivo_s ? { mezza_obiettivo_s: L.CFG.mezza_obiettivo_s } : {}) }],
     ['impostazioni/profilo', { risposte: ob.r, inizio, fc_facile: k.fc, obiettivo: k.ob, creato: new Date().toISOString() }]);
@@ -86,7 +96,7 @@ function ideaS() {
 }
 function programmaS() {
   const o = S.obiettivi, P = Programmi.PROG[L.PROGR] || { nome: 'Il tuo programma' };
-  openSheet(`<h2>${P.nome}</h2>${sett7(SETT)}<div class="rows" style="margin-top:14px"><div class="row"><span>Settimana</span><span>${progWeek(S.oggi) > 0 ? progWeek(S.oggi) : 'inizia ' + dS(PROF.inizio)}</span></div><div class="row"><span>Obiettivo</span><span>${{ massa: 'Massa', definizione: 'Definizione', mantenimento: 'Mantenimento' }[PROF.obiettivo]}</span></div><div class="row"><span>Calorie</span><span>${nf(o.kcal)}</span></div></div><p class="cap" style="margin:14px 0">Rifacendo le domande cambiano calorie, schede e settimana. Gli allenamenti già segnati restano.</p><button class="btn2" style="width:100%" data-act="rifai">Rifai le domande</button>`);
+  openSheet(`<h2>${P.nome}</h2>${sett7(SETT)}<div class="rows" style="margin-top:14px"><div class="row"><span>Settimana</span><span>${progWeek(S.oggi) > 0 ? progWeek(S.oggi) : 'inizia ' + dS(PROF.inizio)}</span></div><div class="row"><span>Obiettivo</span><span>${{ massa: 'Massa', definizione: 'Definizione', mantenimento: 'Mantenimento' }[PROF.obiettivo]}</span></div><div class="row"><span>Calorie</span><span>${nf(o.kcal)}</span></div></div><p class="cap" style="margin:14px 0">Rifacendo le domande cambiano calorie, schede e settimana. Gli allenamenti già segnati restano. Alla fine scegli se partire oggi o lunedì.</p><button class="btn2" style="width:100%" data-act="rifai">Rifai le domande</button>`);
 }
 /* Collegamenti: Salute (e RENPHO) con Health Auto Export, FatSecret con il suo login.
    La chiave resta sul telefono finché servono i due link; sul server c'è solo la sua impronta. */
