@@ -28,7 +28,7 @@ const jjGiorno = d => { const l = jjDi(d); return l.length ? card('c12', 'Jiu-ji
 /* consiglio per la seduta di pesi subito dopo un allenamento impegnativo */
 function jjConsiglio() {
   const t = S.oggi, u = last(jjL().filter(x => x.data >= dAdd(t, -1) && (x.modo !== 'tecnica' || x.sforzo > 2)));
-  const w = range(lunedi(t), 7), piene = w.filter(d => A.min[d] || d >= t && S.piano[d] && S.piano[d].tipo !== 'rest' && !S.piano[d].libera).length, r = [];
+  const w = range(lunedi(t), 7), piene = w.filter(d => A.min[d] || d >= t && S.piano[d] && S.piano[d].tipo !== 'rest').length, r = [];
   const g = u && range(dAdd(u.data, 1), 2).find(d => d >= t && S.piano[d] && S.piano[d].tipo === 'gym' && !fatto(d));
   if (g) { const e = S.schede[g].esercizi.filter(x => /trazion|lat machine|remator|row|stacco|curl (ez|a mart|manub)/i.test(x.nome)).map(x => x.nome.toLowerCase()); r.push(`${GG[dow(g)]} hai ${esc(S.piano[g].titolo)}. Prese e schiena possono essere ancora stanche${e.length ? `: per ${esc(e.slice(0, 2).join(' e '))} tieni 3 ripetizioni di riserva invece di 2` : ', quindi non cercare record'}.`); }
   if (piene >= 6) r.push(`Questa settimana sono ${piene} giorni con allenamento su 7. Tienine almeno uno vuoto: se devi togliere qualcosa, togli la corsa facile.`);

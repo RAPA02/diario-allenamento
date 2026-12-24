@@ -2,17 +2,18 @@
 const sday = () => ui.sd || S.oggi;
 const gymOf = d => S.S.palestra.filter(x => x.data === d);
 const kgTxt = k => k == null ? 'da trovare' : k ? kgf(k) + ' kg' : 'corpo libero';
+/* la giornata libera riguarda solo i pasti: la seduta resta prevista, segnabile e contata */
 function stato(d) {
-  const p = S.piano[d]; if (!p) return 'rest'; if (p.libera) return 'free'; if (p.tipo === 'rest') return 'rest';
+  const p = S.piano[d]; if (!p) return 'rest'; if (p.tipo === 'rest') return 'rest';
   if (p.tipo === 'gym') { const n = S.schede[d].esercizi.filter(e => gymOf(d).some(x => x.esercizio === e.nome)).length; if (n >= S.schede[d].esercizi.length) return 'done'; if (n) return 'part'; if (gymOf(d).length) return 'done'; }
   else if (A.runs.some(r => r.d === d)) return 'done';
   return d < S.oggi ? 'miss' : 'plan';
 }
-const ST = { done: 'fatto', part: 'in corso', rest: 'riposo', miss: 'non fatto', free: 'giornata libera', plan: 'previsto' };
+const ST = { done: 'fatto', part: 'in corso', rest: 'riposo', miss: 'non fatto', plan: 'previsto' };
 function weekCard() {
   const s = sday(), w = range(lunedi(s), 7), off = dDiff(w[0], lunedi(S.oggi)) / 7;
-  return card('c12 wkc', '', '', `<div class="wk">${w.map(d => { const p = S.piano[d], q = stato(d), k = !p || p.libera || p.tipo === 'rest' ? 'altro' : p.tipo === 'run' ? 'corsa' : 'forza', lt = k === 'altro' && jjDi(d).length;
-    return `<button data-act="sd" data-v="${d}" aria-pressed="${d === s}" aria-label="${GG[dow(d)]} ${dd(d)}, ${esc(p ? pTit(d) : 'fuori dal piano')}, ${ST[q]}"><span>${GG[dow(d)][0]}</span><i class="${lt ? 'done' : q}" style="--c:var(${lt ? '--ye' : k === 'corsa' ? '--mint' : '--vi'})">${lt ? ico('lotta') : k === 'altro' ? '' : ico(k)}</i><b class="${d === S.oggi ? 'now' : ''}">${dd(d)}</b></button>`; }).join('')}</div>
+  return card('c12 wkc', '', '', `<div class="wk">${w.map(d => { const p = S.piano[d], q = stato(d), k = !p || p.tipo === 'rest' ? 'altro' : p.tipo === 'run' ? 'corsa' : 'forza', lt = k === 'altro' && jjDi(d).length;
+    return `<button data-act="sd" data-v="${d}" aria-pressed="${d === s}" aria-label="${GG[dow(d)]} ${dd(d)}, ${esc(p ? pTit(d) : 'fuori dal piano')}, ${ST[q]}${p && p.libera ? ', pasti liberi' : ''}"><span>${GG[dow(d)][0]}</span><i class="${lt ? 'done' : q}" style="--c:var(${lt ? '--ye' : k === 'corsa' ? '--mint' : '--vi'})">${lt ? ico('lotta') : k === 'altro' ? '' : ico(k)}</i><b class="${d === S.oggi ? 'now' : ''}">${dd(d)}</b></button>`; }).join('')}</div>
     <div class="wkf"><button data-act="wk" data-v="-7" aria-label="Settimana prima">‹</button><span>${off === 0 ? 'Questa settimana' : off === -1 ? 'Settimana scorsa' : off === 1 ? 'Prossima settimana' : dS(w[0]) + ' – ' + dS(w[6])}</span><button data-act="wk" data-v="7" aria-label="Settimana dopo">›</button></div>`);
 }
 const segs = d => `<div class="segs">${S.schede[d].esercizi.map(e => { const x = gymOf(d).find(q => q.esercizio === e.nome); return `<i class="${x ? (x.saltato ? 's' : 'f') : ''}"></i>`; }).join('')}</div>`;
@@ -30,9 +31,9 @@ function calCorpo(d) {
    In Atleta la seduta si apre nel pannello, così non si cambia modalità. */
 function testaGiorno(d, c) {
   const t = S.oggi, p = S.piano[d] || { tipo: 'rest' }, q = stato(d), o = S.obiettivi, run = A.runs.find(r => r.d === d), apri = ui.modo === 'atleta' ? `data-act="seduta" data-v="${d}"` : 'data-act="tab" data-v="scheda"';
-  const tit = p.libera ? 'Giornata libera' : pTit(d) || 'Riposo', e2 = { done: 'Fatta.', part: 'In corso.', rest: 'Recupera bene.', miss: 'Non fatta.', free: 'Senza obiettivi.', plan: d === t ? 'Da fare.' : 'In programma.' }[q];
+  const tit = pTit(d) || 'Riposo', e2 = { done: 'Fatta.', part: 'In corso.', rest: 'Recupera bene.', miss: 'Non fatta.', plan: d === t ? 'Da fare.' : 'In programma.' }[q];
   let sed;
-  if (q === 'free' || p.tipo === 'rest') sed = card(c, p.libera ? 'Si stacca' : 'Recupero', '', `<p>${p.libera ? 'Il giorno resta fuori da medie e analisi.' : 'Cammina, dormi bene e resta sulle proteine.'}</p>`);
+  if (p.tipo === 'rest') sed = card(c, 'Recupero', '', `<p>Cammina e dormi bene${p.libera ? '' : ' e resta sulle proteine'}.</p>`);
   else if (p.tipo === 'gym') { const E = S.schede[d].esercizi, n = nFatti(d);
     sed = card(c, 'Palestra', S.schede[d].durata + ' min', `<div class="big">${n}<small>di ${E.length} esercizi</small></div>${segs(d)}<button class="btn" ${apri}>${n >= E.length ? 'Rivedi la seduta' : n ? 'Continua la seduta' : 'Apri la scheda'}</button>`); }
   else sed = card(c, 'Corsa', p.test ? 'Test' : `tetto ${o.fc_facile} bpm`, run ? `<div class="big">${N(run.km, 1)}<small>km a ${pace(run.p)}/km</small></div><div class="cap">Battito medio ${nf(run.fc)}</div>` : `<div class="big">${p.min}<small>minuti${p.lungo ? ', lungo' : p.test ? '' : ' facili'}</small></div><button class="btn" style="margin-top:14px" ${apri}>Vedi la seduta</button>`);
@@ -42,7 +43,7 @@ function testaGiorno(d, c) {
 const VS = {
   home() {
     const d = sday(), m = S.G.m[d] || {}, w = range(lunedi(d), 7), v = testaGiorno(d, 'c6');
-    const pa = A.pesoM(d), pa0 = A.pesoM(dAdd(d, -7)), kr = A.runs.filter(r => r.d >= w[0] && r.d <= w[6]), gp = w.filter(x => S.piano[x] && S.piano[x].tipo === 'gym' && !S.piano[x].libera), rp = w.filter(x => S.piano[x] && S.piano[x].tipo === 'run').length, s7 = avg(range(dAdd(d, -6), 7).map(x => S.G.m[x] && S.G.m[x].sleep));
+    const pa = A.pesoM(d), pa0 = A.pesoM(dAdd(d, -7)), kr = A.runs.filter(r => r.d >= w[0] && r.d <= w[6]), gp = w.filter(x => S.piano[x] && S.piano[x].tipo === 'gym'), rp = w.filter(x => S.piano[x] && S.piano[x].tipo === 'run').length, s7 = avg(range(dAdd(d, -6), 7).map(x => S.G.m[x] && S.G.m[x].sleep));
     const tile = (h, v, c) => card('half', h, '', `<div class="big">${v}</div><div class="cap">${c}</div>`, { act: 'tab', v: 'andamenti' });
     v.cards.push(card('c6', 'Calorie', calPill(d), calCorpo(d) + (OSPITE && PROF.risposte.idea ? '<button class="btn2" style="margin-top:12px" data-act="idea">Idea di giornata</button>' : '')), tile('Peso', `${N(pa, 1)}<small>kg</small>`, pa && pa0 ? sgn(pa - pa0, 1) + ' kg in 7 giorni' : 'Media 7 giorni'), tile('Sonno', N(m.sleep || s7, 0, 'hm'), m.sleep ? 'Media ' + hm(s7) : 'Media 7 notti'),
       OSPITE && !rp && !kr.length ? tile('Passi', N(m.steps), 'nel giorno') : tile('Corsa', `${N(sum(kr.map(r => r.km)), 1)}<small>km</small>`, `${kr.length} di ${rp} in settimana`), tile('Palestra', `${gp.filter(x => stato(x) === 'done').length}<small>di ${gp.length}</small>`, 'sedute in settimana'));
@@ -51,7 +52,7 @@ const VS = {
   },
   scheda() {
     const d = sday(), t = S.oggi, p = S.piano[d] || { tipo: 'rest' }, o = S.obiettivi, base = { eye: `Scheda · ${GG[dow(d)]} ${dd(d)} ${mm(d)}`, sub: [], side: d !== t ? '<button class="chip" data-act="sd" data-v="">Torna a oggi</button>' : '', cls: 'std' };
-    if (p.libera || p.tipo === 'rest') return { ...base, h: T2(p.libera ? 'Giornata libera.' : 'Riposo.', 'Niente scheda.'), cards: [weekCard(), card('c12', '', '', `<p>${p.libera ? 'Nessun obiettivo: domani si riparte dal piano.' : 'Una camminata di 30-40 minuti va bene. Niente corsa né pesi.'}</p>${p.libera ? `<div class="rowb"><span></span>${freeBtn(d)}</div>` : ''}`)] };
+    if (p.tipo === 'rest') return { ...base, h: T2('Riposo.', 'Niente scheda.'), cards: [weekCard(), card('c12', '', '', '<p>Una camminata di 30-40 minuti va bene. Niente corsa né pesi.</p>')] };
     if (p.tipo === 'run') { const r = A.runs.find(x => x.d === d), ov = r ? r.fc - o.fc_facile : 0;
       return { ...base, h: T2(esc(p.titolo) + '.', r ? 'Fatta.' : p.min + ' minuti.'), cards: [weekCard(), card('c6', 'Obiettivo', '', `<div class="tri"><div>Durata<b>${p.min} min</b></div><div>Battito<b>${p.test ? 'libero' : 'sotto ' + o.fc_facile}</b></div><div>Ritmo<b>${p.test ? 'forte' : 'chiacchiera'}</b></div></div>${p.nota ? `<p style="margin-top:12px">${esc(p.nota)}</p>` : ''}`),
         card('c6', r ? (OSPITE ? "Dall'orologio" : 'Dal Garmin') : 'Risultato', '', r ? `<div class="tri"><div>Distanza<b>${nf(r.km, 2)} km</b></div><div>Passo<b>${pace(r.p)}/km</b></div><div>Battito<b>${nf(r.fc)}</b></div></div>${p.test ? '' : `<p class="cap" style="margin-top:12px">${ov > 0 ? `${nf(ov)} battiti sopra il tetto: la prossima più piano.` : 'Battito sotto il tetto: bene così.'}</p>`}` : `<p>${d < t ? 'Per questo giorno non risulta una corsa.' : 'La corsa arriva da sola dal Garmin, entro 30 minuti dal salvataggio.'}</p>`)] }; }
@@ -126,7 +127,7 @@ function azione(a, v) {
     closeSheet(); salva([[exId(E.d, E.e), voce(E.d, E.e, sk ? [] : E.serie.map(x => ({ rip: x.rip, kg: x.kg })), y)]], E.e.nome + (sk ? ' saltato' : ' salvato')); if (ui.modo === 'atleta') seduta(E.d); }
   else if (a === 'edno') { const E = ui.ed; if (!E.arm) { E.arm = true; edDraw(); setTimeout(() => { if (ui.ed === E && E.arm) { E.arm = false; if (document.body.classList.contains('open') && $('#ednota')) edDraw(); } }, 4000); return; }
     closeSheet(); E.arm = false; E.chiuso = true; salva([[exId(E.d, E.e), null]], E.e.nome + ' tolto'); if (ui.modo === 'atleta') seduta(E.d); }
-  else if (a === 'libera') { closeSheet(); const on = !S.piano[v].libera; salva([['piano/' + v, { libera: on }]], on ? 'Giornata libera, fuori dalle medie' : 'Giornata libera annullata'); }
+  else if (a === 'libera') { closeSheet(); const on = !S.piano[v].libera; salva([['piano/' + v, { libera: on }]], on ? 'Giornata libera per i pasti, il piano resta' : 'Giornata libera annullata'); }
   else return false;
   return true;
 }

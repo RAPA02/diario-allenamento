@@ -102,7 +102,7 @@ function line(series, o = {}) {
 const ax = (...a) => `<div class="ax">${a.map(x => `<span>${x}</span>`).join('')}</div>`;
 const tag = (d, no) => { const p = S.piano[d]; if (!p || p.tipo === 'rest') return ''; const r = p.tipo === 'run'; return `<span class="tag ${no ? 'no' : ''}" style="--c:var(${r ? '--mint' : '--vi'})">${r ? (p.test ? 'TEST' : 'RUN') : 'GYM'}</span>`; };
 const fatto = d => { const p = S.piano[d]; if (!p) return false; return p.tipo === 'run' ? A.runs.some(r => r.d === d) : p.tipo === 'gym' ? A.gymD.includes(d) || A.acts.some(x => x.d === d && x.t === 'palestra') : false; };
-const pTit = d => { const p = S.piano[d]; return !p ? '' : p.tipo === 'run' ? `${p.titolo} ${p.km ? nf(p.km, 1) + ' km' : p.min + "'"}` : p.libera && p.tipo === 'rest' ? 'Giornata libera' : p.titolo; };
+const pTit = d => { const p = S.piano[d]; return !p ? '' : p.tipo === 'run' ? `${p.titolo} ${p.km ? nf(p.km, 1) + ' km' : p.min + "'"}` : p.titolo; };
 const serieTxt = s => { const u = [...new Set(s.map(x => x.rip + '×' + kgf(x.kg)))]; return u.length === 1 ? `${s.length}×${s[0].rip}${s[0].kg ? ' · ' + kgf(s[0].kg) + ' kg' : ''}` : s.map(x => `${x.rip}×${kgf(x.kg)}`).join(' · '); };
 
 /* ---- i due anelli di Oggi in Atleta e il loro dettaglio */
