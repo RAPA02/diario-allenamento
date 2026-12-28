@@ -29,6 +29,7 @@ const BODY = {
 const MUSC = { petto: 'Petto', dorsali: 'Dorsali', deltoidi: 'Spalle', trapezi: 'Trapezi', bicipiti: 'Bicipiti', tricipiti: 'Tricipiti', avambracci: 'Avambracci', addome: 'Addome', lombari: 'Lombari', quadricipiti: 'Quadricipiti', femorali: 'Femorali', glutei: 'Glutei', polpacci: 'Polpacci' };
 /* Peso di ogni serie: 1 per il muscolo principale, 0,5 per chi aiuta. */
 const EXM = [
+  [/^(panca (piana|45)|push ?up)/i, { petto: 1, tricipiti: .5, deltoidi: .5 }], [/push ?back/i, { tricipiti: 1 }], [/pull ?up/i, { dorsali: 1, bicipiti: .5 }], [/face pull/i, { deltoidi: 1, trapezi: .5 }], [/^lento/i, { deltoidi: 1, tricipiti: .5 }],
   [/leg curl/i, { femorali: 1 }], [/stacco/i, { femorali: 1, glutei: .5, lombari: .5 }], [/squat|leg press|affond/i, { quadricipiti: 1, glutei: .5 }], [/calf/i, { polpacci: 1 }],
   [/reverse fly/i, { deltoidi: 1, trapezi: .5 }], [/pectoral|croci/i, { petto: 1 }], [/shoulder|military/i, { deltoidi: 1, tricipiti: .5 }], [/flession|panca (manubri|inclinata multi)|chest/i, { petto: 1, tricipiti: .5, deltoidi: .5 }],
   [/alzate/i, { deltoidi: 1 }], [/tirate al mento/i, { deltoidi: 1, trapezi: .5 }], [/curl/i, { bicipiti: 1, avambracci: .5 }], [/french|pushdown/i, { tricipiti: 1 }],
