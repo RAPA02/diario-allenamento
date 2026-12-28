@@ -180,7 +180,7 @@ function ingestG(rows) {
     const sl = numv(x.sl); if (sl) { o.sleep = sl / 3600; o.deep = numv(x.deep) != null ? numv(x.deep) / 3600 : o.deep; o.rem = numv(x.rem) != null ? numv(x.rem) / 3600 : o.rem; } });
   const GA = [], gaDays = {};
   (j.ga || []).forEach(a => { const s = String(a.s || '').replace(' ', 'T'); if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s)) return;
-    const t = String(a.t || ''), n = /running|run/.test(t) ? 'Corsa' : /cycl|bik/.test(t) ? 'Bici' : /walk|hik/.test(t) ? 'Camminata' : (t === 'other' || /strength|fitness/.test(t)) ? 'Palestra' : String(a.n || t);
+    const t = String(a.t || ''), n = /running|run/.test(t) ? 'Corsa' : /cycl|bik/.test(t) ? 'Bici' : /walk|hik/.test(t) ? 'Camminata' : (t === 'other' || /strength|fitness/.test(t) || OSPITE && /cardio|hiit/.test(t)) ? 'Palestra' : String(a.n || t);
     GA.push({ id: 'ga' + String(a.id).replace(/[^0-9]/g, ''), n, s, du: numv(a.du), km: numv(a.km), fc: numv(a.fc), fcmax: numv(a.fcmax), kcal: numv(a.kcal) }); gaDays[s.slice(0, 10)] = 1; });
   const gaFirst = Object.keys(gaDays).sort()[0] || '9999', W = GA.slice();
   (j.w || []).forEach(w => { if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(w.s))) return; if (String(w.s).slice(0, 10) >= gaFirst) return;

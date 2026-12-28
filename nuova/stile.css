@@ -282,3 +282,5 @@ svg.i{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke
 }
 @media(min-width:1080px) and (max-width:1299px){.oga .card.c3,.oga .card.half{grid-column:span 6}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition-duration:.01s!important}}
+.gk{font:600 16px Manrope,sans-serif;color:#fff;width:100%;height:50px;border:0;border-radius:14px;padding:0 14px;margin-top:6px;background:rgba(255,255,255,.15);user-select:text;-webkit-user-select:text}.gk:focus{outline:2px solid #fff}.gk::placeholder{color:rgba(255,255,255,.6)}
+.cl a.btn2{color:#fff}

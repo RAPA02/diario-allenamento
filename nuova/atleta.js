@@ -1,9 +1,13 @@
 /* Modalità Atleta per gli altri utenti: Oggi, Forza, Corsa, Cibo, Piano, Attività, Mezza, Anno.
-   Salute e Fonti sono scritte per i dati Garmin e per ora restano al proprietario. In Oggi, al posto della prontezza c'è la settimana.
-   Corsa e Mezza hanno una versione loro: qui non ci sono zone, cadenza, storico Strava e fasi di gara. */
+   Salute, Fonti e la prontezza vogliono i dati Garmin: compaiono solo a chi ha collegato il suo. Senza, in Oggi c'è la settimana.
+   Corsa e Mezza hanno una versione loro: qui non ci sono storico Strava e fasi di gara. */
 const NAVG = [['oggi', 'Oggi', 1], ['forza', 'Forza', 1], ['corsa', 'Corsa', 1], ['cibo', 'Cibo', 1], ['piano', 'Piano', 1], ['attivita', 'Attività'], ['mezza', 'Mezza'], ['anno', 'Anno']];
 const PONTEG = { home: 'oggi', scheda: 'forza', andamenti: 'corsa', oggi: 'home', forza: 'scheda', piano: 'scheda', attivita: 'home' };
-const navG = () => jjOn() ? NAVG.concat([['lotta', 'Jiu-jitsu']]) : NAVG;
+const NAVGG = [['oggi', 'Oggi', 1], ['forza', 'Forza', 1], ['salute', 'Salute', 1], ['corsa', 'Corsa', 1], ['cibo', 'Cibo', 1], ['piano', 'Piano'], ['attivita', 'Attività'], ['mezza', 'Mezza'], ['anno', 'Anno'], ['fonti', 'Fonti']];
+const garOn = () => !!X.st.gcol;
+const navG = () => { const n = garOn() ? NAVGG : NAVG; return jjOn() ? n.concat([['lotta', 'Jiu-jitsu']]) : n; };
+/* la prontezza parte quando ci sono almeno 5 giorni di orologio */
+const proOn = () => garOn() && [0, -1, -2].some(n => A.pront(dAdd(S.oggi, n)).sc != null);
 const aperta = t => !!VS[t] || !!PROF && navG().some(n => n[0] === t);
 const MZ = 21.0975, km1 = s => `${pace(s)}/km`;
 const vuoto = (eye, t, s, testo) => ({ eye, h: T2(t, s), sub: [], cards: [card('c12', 'Ancora vuoto', '', `<p>${testo}</p>${X.st.salute ? '' : '<button class="btn2" style="margin-top:14px" data-act="colleg">Collegamenti</button>'}`)] });
@@ -25,10 +29,11 @@ function mezzaOggi() {
 }
 
 const VG = {
+  salute() { return Object.values(S.G.m).some(x => x.gapi) ? V.salute() : vuoto('Salute', 'Garmin collegato.', 'Aspetto i primi dati.', 'Sonno, battito, stress e Body Battery arrivano dopo la prima sincronizzazione dell\'orologio con Garmin Connect.'); },
   corsa() {
     const R = A.runs, o = S.obiettivi, t = S.oggi; if (!R.length) return vuoto('Corsa', 'Nessuna corsa.', 'Per ora.', 'Le corse registrate con l\'orologio compaiono qui, con passo, battito e chilometri.');
     const r = R.find(x => x.d + (x.ora || '') === ui.run) || last(R), i = R.indexOf(r), pr = R[i - 1], G = R.slice(-14), over = r.fc == null ? null : r.fc - o.fc_facile, dp = pr ? r.p - pr.p : 0, w = [-7, -6, -5, -4, -3, -2, -1, 0].map(k => dAdd(lunedi(t), k * 7)), kw = w.map(a => sum(R.filter(q => q.d >= a && q.d < dAdd(a, 7)).map(q => q.km)));
-    const g = S.G.w.find(q => q.id === r.id) || {}, vd = Object.keys(S.G.m).filter(d => S.G.m[d].vo2).sort().pop(), [f0, f1] = campoG(G.map(q => q.fc).concat(o.fc_facile), 40), [p0, p1] = campoG(G.map(q => -q.p), 120), U = R.slice(-6).filter(q => q.fc != null).reverse();
+    const x = r.x || {}, z = x.z || [], zt = sum(z), vo = last(R.filter(q => q.x && q.x.vo2)), g = S.G.w.find(q => q.id === r.id) || {}, vd = Object.keys(S.G.m).filter(d => S.G.m[d].vo2).sort().pop(), [f0, f1] = campoG(G.map(q => q.fc).concat(o.fc_facile), 40), [p0, p1] = campoG(G.map(q => -q.p), 120), U = R.slice(-6).filter(q => q.fc != null).reverse();
     return { eye: `Corsa · ${dG(r.d)}`, h: T2(!pr ? 'Prima corsa.' : dp < -8 ? 'Passo più veloce.' : dp > 8 ? 'Passo più lento.' : 'Passo tenuto.', over == null ? 'Battito assente.' : over > 5 ? 'Cuore alto per una facile.' : over > 0 ? 'Cuore appena sopra.' : 'Cuore sotto controllo.'), sub: [`${nf(r.km, 2)} km in ${hms(r.s)}`, km1(r.p), r.fc != null && `${nf(r.fc)} bpm`],
       side: R.slice(-5).reverse().map(q => `<button class="chip" data-act="run" data-v="${q.d + (q.ora || '')}" aria-pressed="${q === r}">${dG(q.d)}</button>`).join(''),
       cards: [
@@ -36,8 +41,9 @@ const VG = {
         card('c3', 'Lettura della corsa', `tetto ${o.fc_facile}`, over == null ? '<p class="cap">Per questa corsa l\'orologio non ha mandato il battito.</p>' : `<div class="big">${sgn(over, 0)}<small>battiti</small></div><p class="cap" style="margin:6px 0 10px">${over > 5 ? `Se doveva essere facile, eri ${nf(over)} battiti sopra il tetto. Rallenta di 20-30 secondi al km, anche camminando in salita.` : over > 0 ? 'Quasi facile. Bastano 10 secondi al km in meno.' : 'Corsa facile fatta bene: è qui che si costruisce la base.'}</p>${pr ? `<p class="ft dot">${dG(pr.d)}: ${km1(pr.p)}${pr.fc != null ? ` a ${nf(pr.fc)} bpm` : ''}</p>` : ''}`),
         card('c3', 'Battito e tetto', 'ultime corse', U.length ? U.map((q, k) => mbar(dS(q.d), q.fc, Math.max(...U.map(x => x.fc), o.fc_facile), nf(q.fc), q.fc > o.fc_facile + 5 ? '--or' : q.fc > o.fc_facile ? '--ye' : '--gr', k)).join('') + `<div class="ft">Tetto delle corse facili: ${o.fc_facile} battiti, stimato dall'età.</div>` : '<p class="cap">Nessun battito nelle ultime corse.</p>'),
         card('c3', 'Chilometri a settimana', '8 settimane', bars(w.map((a, k) => ({ v: kw[k], l: dd(a), lite: k === 7, tip: `<b>Settimana del ${dS(a)}</b>${nf(kw[k], 1)} km` })), '--mint')),
-        card('c3', 'Dettagli', dG(r.d), [['Durata', hms(r.s)], ['Distanza', nf(r.km, 2) + ' km'], ['Passo medio', km1(r.p)], ['Battito massimo', numv(g.fcmax) != null && nf(numv(g.fcmax)) + ' bpm'], ['Calorie', r.kcal != null && nf(r.kcal)]].map(q => `<div class="mb" style="grid-template-columns:1fr auto;border-bottom:1px solid var(--ln);padding:8px 0"><span>${q[0]}</span><span>${q[1] || '–'}</span></div>`).join('')),
-        vd ? card('c3', 'VO₂ max', 'Apple Watch', `<div class="fill"><div class="big">${N(S.G.m[vd].vo2, 1)}</div><div class="cap">Stima dell'orologio del ${dS(vd)}. Sale con volume e corse facili.</div></div>`) : ''
+        card('c3', 'Dettagli', dG(r.d), [['Durata', hms(r.s)], ['Distanza', nf(r.km, 2) + ' km'], ['Passo medio', km1(r.p)], ['Battito massimo', numv(g.fcmax) != null && nf(numv(g.fcmax)) + ' bpm'], ...(x.cad ? [['Cadenza', nf(x.cad) + ' passi/min']] : []), ...(x.f1 ? [['Km più veloce', pace(x.f1)]] : []), ['Calorie', r.kcal != null && nf(r.kcal)]].map(q => `<div class="mb" style="grid-template-columns:1fr auto;border-bottom:1px solid var(--ln);padding:8px 0"><span>${q[0]}</span><span>${q[1] || '–'}</span></div>`).join('')),
+        zt ? card('c3', 'Tempo in zone', "zone dell'orologio", z.map((v, k) => mbar('Z' + (k + 1), v, zt, nf(v / zt * 100) + '%', ['--cy', '--gr', '--ye', '--or', '--red'][k], k, `<b>Zona ${k + 1}</b>${hms(v)}`)).join('')) : '',
+        vo ? card('c3', 'VO₂ max', 'Garmin', `<div class="fill"><div class="big">${N(vo.x.vo2)}</div><div class="cap">Stima dell'orologio del ${dS(vo.d)}. Sale con volume e corse facili.</div></div>`) : vd ? card('c3', 'VO₂ max', 'Apple Watch', `<div class="fill"><div class="big">${N(S.G.m[vd].vo2, 1)}</div><div class="cap">Stima dell'orologio del ${dS(vd)}. Sale con volume e corse facili.</div></div>`) : ''
       ] };
   },
   mezza() {

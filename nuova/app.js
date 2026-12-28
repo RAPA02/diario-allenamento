@@ -53,7 +53,7 @@ function calc() {
   a.pesoM = (d, n = 7) => avg(S.S.peso.filter(p => p.data <= d && p.data > dAdd(d, -n)).map(p => p.kg));
   /* prontezza di un giorno: scarto dalla media dei 28 giorni precedenti, in deviazioni standard; 50 = giornata tipica */
   a.pront = d => {
-    const hist = k => range(dAdd(d, -28), 28).map(x => m[x] && m[x][k]).filter(v => v != null);
+    const hist = k => range(dAdd(d, -28), 28).map(x => m[x] && (!OSPITE || m[x].gapi) ? m[x][k] : null).filter(v => v != null);
     const z = (v, h, mn) => { if (v == null || h.length < 5) return null; const q = avg(h), sd = Math.max(mn, Math.sqrt(avg(h.map(x => (x - q) ** 2)))); return Math.max(-2.5, Math.min(2.5, (v - q) / sd)); };
     const T = m[d] || {}, Y = m[dAdd(d, -1)] || {};
     const pr = [['Sonno', T.sleep, 'sleep', .5, .30, 1, v => hm(v), d => hm(Math.abs(d))], ['Body Battery', T.bb, 'bb', 8, .35, 1, v => nf(v), d => nf(Math.abs(d))], ['FC a riposo', T.rhr, 'rhr', 1.5, .25, -1, v => nf(v) + ' bpm', d => nf(Math.abs(d))], [d === t ? 'Stress di ieri' : 'Stress del giorno prima', Y.stress, 'stress', 5, .10, -1, v => nf(v), d => nf(Math.abs(d))]]
@@ -135,7 +135,7 @@ const V = {
     const g21 = range(dAdd(r, -20), 21), pg = g21.map(x => A.pesoM(x)), pv = pg.filter(x => x != null), pa = last(pg), pa0 = A.pesoM(dAdd(r, -7)), att = o.base_kg + (OSPITE ? Math.max(0, dDiff(r, o.base_data)) : dDiff(r, o.base_data)) / 7 * o.ritmo_kg_sett;
     const km = sum(A.runs.filter(x => x.d >= ws && x.d <= wd[6]).map(x => x.km)), ses = wd.filter(x => A.gymD.includes(x) || OSPITE && A.acts.some(q => q.d === x && q.t === 'palestra')).length, gap = Math.round((o.mezza_stima_s - o.mezza_obiettivo_s) / 60);
     v.eye += ` · Settimana ${progWeek(d)}`; v.cls = 'std oga';
-    v.cards.push(anCal(d), OSPITE ? anSett(d) : anPro(d),
+    v.cards.push(anCal(d), OSPITE && !proOn() ? anSett(d) : anPro(d),
       card('c3', 'Peso', pa0 && pa ? sgn(pa - pa0, 2) + ' kg/sett' : '', `<div class="big">${N(pa, 1)}<small>kg</small></div><div class="cap">Media 7 giorni${al}. ${OSPITE ? attesoTxt(att) : `Attesi ${nf(att, 1)} kg per la massa.`}</div>${pv.length > 1 ? `<div class="fill">${line([{ v: pg, c: '--vi', fill: .3, fine: 1, lo: Math.min(...pv, att) - .3, hi: Math.max(...pv, att) + .3 }], { ref: [{ v: att }], tips: g21.map((x, i) => `<b>${dG(x)}</b>${pg[i] == null ? 'Nessun peso' : `media ${nf(pg[i], 2)} kg`}${(q => q ? '<br>bilancia ' + nf(q.kg, 1) + ' kg' : '')(S.S.peso.find(q => q.data === x))}`) })}</div>` : ''}`),
       card('c4', 'Volume settimana', `${ses} pesi · ${nf(km, 1)} km`, `<div class="big">${N(settOre(d), 1)}<small>ore</small></div><div class="cap">${dS(ws)} – ${dS(wd[6])} · prima ${nf(settOre(dAdd(d, -7)), 1)} ore</div><div class="fill">${bars(wd.map(x => ({ v: A.min[x] || 0, lite: x !== d, l: GG[dow(x)][0], tip: `<b>${dG(x)}</b>${A.min[x] ? A.min[x] + ' minuti' : x >= t ? 'In programma: ' + esc(pTit(x) || 'Riposo') : 'Riposo'}` })), '--mint')}</div>`),
       card('c4', 'Carico', '14 giorni', `<div class="fill" style="margin:0">${line([{ v: a28, c: '--cy', fill: .32, lo: 0, hi: Math.max(1, ...a7, ...a28) }, { v: a7, c: '--or', lo: 0, hi: Math.max(1, ...a7, ...a28) }], { tips: c14.map((x, i) => `<b>${dG(x)}</b>7 giorni: ${nf(a7[i])} min al giorno<br>28 giorni: ${nf(a28[i])} min al giorno`) })}</div><div class="tri" style="margin-top:12px;text-align:left"><div>28 giorni<b>${nf(last(a28))} min</b></div><div>7 giorni<b>${nf(last(a7))} min</b></div><div>Crescita<b>${rap > 1.3 ? 'alta' : rap < .8 ? 'in calo' : 'regolare'}</b></div></div>`),
