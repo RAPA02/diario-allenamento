@@ -175,9 +175,11 @@ function ingestG(rows) {
   const M = {}, key = { weight_body_mass: 'kg', body_fat_percentage: 'fat', lean_body_mass: 'lean', resting_heart_rate: 'rhr', sleep_analysis: 'sleep', step_count: 'steps', active_energy: 'act', dietary_energy: 'fkcal', protein: 'fp', carbohydrates: 'fc', total_fat: 'fg', heart_rate_variability: 'hrv', vo2_max: 'vo2', basal_energy_burned: 'bas' };
   (j.m || []).forEach(x => { if (!/^\d{4}-\d{2}-\d{2}$/.test(String(x.d))) return; const k = key[x.n]; let v = numv(x.v); if (!k || v == null) return; const o = M[x.d] = M[x.d] || {};
     if (k === 'act' && !OSPITE) v = v / 4.184; o[k] = v; if (k === 'sleep') { o.deep = numv(x.deep); o.rem = numv(x.rem); } });
-  (j.gd || []).forEach(x => { if (!/^\d{4}-\d{2}-\d{2}$/.test(String(x.d))) return; const o = M[x.d] = M[x.d] || {}; o.gapi = 1;
-    const map = { steps: 'steps', rhr: 'rhr', stress: 'stress', bb: 'bb', bbmin: 'bbmin', ktot: 'ktot', kact: 'act' }; Object.keys(map).forEach(k => { const v = numv(x[k]); if (v != null) o[map[k]] = v; });
-    const sl = numv(x.sl); if (sl) { o.sleep = sl / 3600; o.deep = numv(x.deep) != null ? numv(x.deep) / 3600 : o.deep; o.rem = numv(x.rem) != null ? numv(x.rem) / 3600 : o.rem; } });
+  (j.gd || []).forEach(x => { if (!/^\d{4}-\d{2}-\d{2}$/.test(String(x.d))) return; const o = M[x.d] = M[x.d] || {}, gs = numv(x.steps) || 0;
+    /* altri utenti: Garmin tenuto poche ore (Salute ha molti più passi). La giornata resta quella di Salute, da Garmin solo ciò che manca */
+    const parz = OSPITE && o.steps > gs * 1.5 && o.steps > gs + 1000; if (!parz) o.gapi = 1;
+    const map = { steps: 'steps', rhr: 'rhr', stress: 'stress', bb: 'bb', bbmin: 'bbmin', ktot: 'ktot', kact: 'act' }; Object.keys(map).forEach(k => { const v = numv(x[k]); if (v != null && !(parz && (o[map[k]] != null || k === 'ktot' || k === 'stress'))) o[map[k]] = v; });
+    const sl = numv(x.sl); if (sl && !(parz && o.sleep)) { o.sleep = sl / 3600; o.deep = numv(x.deep) != null ? numv(x.deep) / 3600 : o.deep; o.rem = numv(x.rem) != null ? numv(x.rem) / 3600 : o.rem; } });
   const GA = [], gaDays = {};
   (j.ga || []).forEach(a => { const s = String(a.s || '').replace(' ', 'T'); if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s)) return;
     const t = String(a.t || ''), n = /running|run/.test(t) ? 'Corsa' : /cycl|bik/.test(t) ? 'Bici' : /walk|hik/.test(t) ? 'Camminata' : (t === 'other' || /strength|fitness/.test(t) || OSPITE && /cardio|hiit/.test(t)) ? 'Palestra' : String(a.n || t);
